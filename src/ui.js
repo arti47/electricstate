@@ -63,6 +63,8 @@ export function modal({ title, body, actions = [], dismissible = true, tone = ""
       for (const a of actions) {
         row.append(el("button", {
           class: "btn " + (a.class || ""),
+          // Test tags for the play bots: invisible, change nothing.
+          "data-bot": "dialog-action", "data-bot-label": a.label, "data-bot-primary": /btn-primary/.test(a.class || "") ? "1" : null,
           onclick: () => close(a.value)
         }, a.label));
       }

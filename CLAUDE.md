@@ -767,3 +767,27 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     zones), CRT scanlines (Neuroscape). Paper scopes redefine tokens with the `.manual` palette,
     already AA-checked. Time's clock is `graphics.skyArc()` — sun along an arc, moon at Night.
   - Splash: two headlights come on. ⓘ is a calm dot until opened.
+- **Play bots.** The play bots come from `arti47/play-bots` (engine changes go there, never
+  here); only `bots/adapters/electricstate/` lives in this repo. Pinned `v1.2.0` in
+  devDependencies; `bots/package.json` makes the adapter CommonJS (the app is ESM).
+  - `npm run bots:quick` (solo, p2-gm, p3-co, fixed seeds) · `npm run bots` (all seven modes:
+    solo, p2–p4 with a GM bot, p2–p4 GM-less) · `npx play-bots mutate` (12 planted bugs, all
+    caught) · report at `bots/reports/latest/index.html`.
+  - Bots touch the app only through invisible `data-bot` tags: dice (`attr-pick`, `talent-chip`,
+    `dice-more`, `gear-item`, `dice-pool`, `roll-go`, `roll-result`, `roll-push`), damage
+    (`take-damage`, `damage-amount`, `damage-armor`), vitals readings (`vitals`, `sheet-vitals` via
+    `botReadings()` in sheet.js), `sheet-attr`, `vital-step`, `status-note`, Time (`time-option`,
+    `time-shift`/`-stretch`/`-day`, `talk-*`), Tension (`tension`, `tension-set`, `tension-roll`),
+    creation (`pregen-open`, `pregen-pick`), roster (`traveler`), Play (`beat-choice`), and every
+    dialog button (`dialog-action`). **Renaming or removing a tag breaks the bots**; tags never
+    change what is shown.
+  - The referee (`referee.js`) is written from the transcript, cited by line. Inventory =
+    `docs/coverage.json` + eight finer rules: 18 checked (pool, dice faces, successes, push keeps
+    1s/6s, push once, push Hope cost, Health/Hope formulas, Bliss ≥ Hope, Breakdown, Incapacitated,
+    damage, rest recovery, Tension range / starting / talking it down, vitals bounds). Gaps
+    include the creation wizard (needs a choice per field; bots use the pre-mades) and gear wear
+    on a push (pre-mades carry no gear with a bonus).
+  - Found on the first run and fixed by the book: at Hope 0 the sheet omitted "Lost in the
+    Electric State" while the header showed it — Bliss ≥ current Hope holds at 0 ≥ 0.
+  - Container note: the npm registry is unreachable here, so the engine was installed from a
+    packed clone into `node_modules/play-bots` by hand; on a normal machine `npm install` does it.

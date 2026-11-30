@@ -475,9 +475,9 @@ function build(rerender) {
   const actions = el("div", { class: "btn-grid dash-choices" });
   for (const c of choices) {
     actions.append(c.href
-      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href }, c.label)
+      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, }, c.label)
       : el("button", {
-          class: "btn" + (c.primary ? " btn-primary" : ""),
+          class: "btn" + (c.primary ? " btn-primary" : ""), "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, 
           onclick: async () => { advance(c.act); if (c.act === "scene") await soloCard(); rerender(); }
         }, c.label));
   }

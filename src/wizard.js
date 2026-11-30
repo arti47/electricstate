@@ -520,7 +520,7 @@ function build(rerender) {
     el("p", { class: "ritual-q" }, questions[step]),
     // The fastest way in sits above the archetypes, not under four screens of them.
     draft.step === 0
-      ? el("button", { class: "btn btn-block", onclick: choosePregen }, "In a hurry? Use a ready-made Traveler")
+      ? el("button", { class: "btn btn-block", "data-bot": "pregen-open", onclick: choosePregen }, "In a hurry? Use a ready-made Traveler")
       : null,
     body);
 
@@ -579,7 +579,8 @@ async function choosePregen() {
       erratum ? el("div", { class: "faint" }, `The printed sheet says Hope ${erratum.printed}; the rules give ${erratum.computed}, which is what the app uses.`) : null,
       el("div", { class: "btn-grid pregen-pick" },
         ...halves.map((g) => el("button", {
-          class: "btn", disabled: used, onclick: () => { instantiatePregen(p, g.id); dismissModal(false); }
+          class: "btn", disabled: used, "data-bot": "pregen-pick", "data-bot-pregen": p.id, "data-bot-archetype": p.archetype, "data-bot-gender": g.id,
+          onclick: () => { instantiatePregen(p, g.id); dismissModal(false); }
         }, `Play ${pregenName(p, g.id).replace(/ \S+$/, "")}`, el("small", {}, ` · ${g.id === "male" ? "he" : "she"}`))))));
   }
   await modal({ title: "Pre-made Travelers", body, actions: [{ label: "Cancel", value: false }] });
@@ -904,13 +905,15 @@ function buildTension(rerender) {
     for (const to of chars) {
       if (to.id === from.id) continue;
       const value = from.tension?.[to.id] ?? 0;
-      card.append(el("div", { class: "card-row", style: "margin:6px 0" },
+      card.append(el("div", { class: "card-row", style: "margin:6px 0",
+        "data-bot": "tension", "data-bot-from": from.id, "data-bot-to": to.id, "data-bot-value": value },
         el("span", {}, `toward ${to.name || "Unnamed"}`),
         el("div", { class: "seg", role: "group", "aria-label": `Tension toward ${to.name || "Unnamed"}` },
           ...[0, 1, 2].map((n) => el("button", {
             class: "seg-item" + (value === n ? " is-on" : ""),
             "aria-pressed": value === n ? "true" : "false",
             "aria-label": `${from.name} tension ${n} toward ${to.name}`,
+            "data-bot": "tension-set", "data-bot-from": from.id, "data-bot-to": to.id, "data-bot-n": n,
             onclick: () => setTension(from.id, to.id, n)
           }, n)))));
     }
@@ -935,7 +938,7 @@ function buildTension(rerender) {
     children: anySet
       ? [el("button", { class: "btn", onclick: rollStart }, "Roll it again"),
          el("a", { class: "btn btn-primary", href: "#/home" }, "Done")]
-      : [el("button", { class: "btn btn-primary", onclick: rollStart }, "Roll starting Tension")]
+      : [el("button", { class: "btn btn-primary", "data-bot": "tension-roll", onclick: rollStart }, "Roll starting Tension")]
   }));
   return wrap;
 }

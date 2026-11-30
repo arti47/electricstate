@@ -26,10 +26,27 @@ import { GENDERS, genderOf, subj, obj, poss } from "./pronouns.js";
 let lastShown = null;      // what the bar showed last time, so a change can flash
 let lastOpts = {};
 
+/**
+ * Test tags for the play bots (bots/adapters/electricstate): the numbers a referee reads,
+ * as invisible data-bot-* attributes. They change nothing anyone sees.
+ */
+function botReadings(node, name, ch, { health, hMax, hope, pMax, bliss, perm, lost }) {
+  Object.assign(node.dataset, {
+    bot: name, botWho: ch.id, botName: ch.name || "", botHealth: health, botHealthmax: hMax, botHope: hope, botHopemax: pMax,
+    botBliss: bliss, botPerm: perm, botTracksbliss: tracksBliss(ch) ? "1" : "0", botLost: lost ? "1" : "0",
+    botDrone: isDronePilot(ch) ? "1" : "0", botTalents: (ch.talents || []).join(" "),
+    botConditions: (ch.conditions || []).map((c) => c.kind || c.id).join(" "),
+    botNohopetension: (ch.conditions || []).some((c) => (c.effects || []).some((e) => e.rule === "noHopeFromTension")) ? "1" : "0",
+    botHungry: ch.state?.flags?.hungry ? "1" : "0", botCold: ch.state?.flags?.cold ? "1" : "0",
+    botAwake: ch.state?.flags?.shiftsAwake || 0, botSleepless: ch.state?.flags?.sleepDeprived ? "1" : "0", botDead: ch.state?.dead ? "1" : "0",
+    botStr: ch.attributes.strength, botAgi: ch.attributes.agility, botWit: ch.attributes.wits, botEmp: ch.attributes.empathy
+  });
+}
+
 export function renderVitals(ch, { onSwitch = null } = {}) {
   const host = $("#vitals");
   if (!host) return;
-  if (!ch) { host.hidden = true; host.replaceChildren(); host.classList.remove("is-alarm"); lastShown = null; syncVignette(""); return; }
+  if (!ch) { host.hidden = true; host.replaceChildren(); host.classList.remove("is-alarm"); lastShown = null; syncVignette(""); delete host.dataset.bot; return; }
   lastOpts = { onSwitch };
 
   const journey = getJourney();
@@ -65,6 +82,7 @@ export function renderVitals(ch, { onSwitch = null } = {}) {
 
   host.replaceChildren(...[switcher(ch, onSwitch), ...tiles].filter(Boolean));
   host.hidden = false;
+  botReadings(host, "vitals", ch, { health, hMax, hope, pMax, bliss, perm, lost });
 
   if (lost) host.append(el("div", { class: "vital is-danger is-wide" },
     el("span", { class: "vital-label" }, "Lost in the Electric State"),
@@ -252,7 +270,7 @@ function build(ch, rerender) {
     ...ATTRIBUTES.map((a) => {
       const v = ch.attributes[a.id];
       return el("button", {
-        class: "stat", "aria-label": `Roll ${a.label}, ${v}`,
+        class: "stat", "aria-label": `Roll ${a.label}, ${v}`, "data-bot": "sheet-attr", "data-bot-attr": a.id, "data-bot-value": v,
         onclick: async () => {
           const [{ rollAttr }, { openTray }] = await Promise.all([import("./roller.js"), import("./router.js")]);
           rollAttr(ch.id, a.id); openTray();
@@ -263,7 +281,13 @@ function build(ch, rerender) {
     })));
 
   // --- the three tracks, side by side, clamped to their real limits
-  wrap.append(el("div", { class: "card vital-grid" }, ...vitalSteppers(ch, patch)));
+  const grid = el("div", { class: "card vital-grid" }, ...vitalSteppers(ch, patch));
+  {
+    const hMax = maxHealth(ch), pMax = maxHope(ch), hope = ch.state?.hope ?? pMax, bliss = ch.state?.bliss ?? 0;
+    botReadings(grid, "sheet-vitals", ch, { health: ch.state?.health ?? hMax, hMax, hope, pMax, bliss,
+      perm: ch.state?.permanentBliss ?? 0, lost: tracksBliss(ch) && bliss >= hope });
+  }
+  wrap.append(grid);
   const notes = statusNotes(ch, hMax, pMax, rerender);
   if (notes) wrap.append(notes);
 
@@ -277,7 +301,7 @@ function build(ch, rerender) {
       const [{ rollFor }, { openTray }] = await Promise.all([import("./roller.js"), import("./router.js")]);
       rollFor(ch.id); openTray();
     } }, "Roll dice"),
-    el("button", { class: "btn", onclick: async () => { const { damageDialog } = await import("./roller.js"); damageDialog(ch, rerender); } }, "Take damage"),
+    el("button", { class: "btn", "data-bot": "take-damage", onclick: async () => { const { damageDialog } = await import("./roller.js"); damageDialog(ch, rerender); } }, "Take damage"),
     el("button", { class: "btn", onclick: async () => { const { traumaticEventDialog } = await import("./roller.js"); await traumaticEventDialog(ch, rerender); } }, "Traumatic event"),
     ch.state.health === 0 || ch.state.hope === 0
       ? el("button", { class: "btn", onclick: async () => { const { rallyDialog } = await import("./roller.js"); await rallyDialog(ch, rerender); } }, "Rally")
@@ -357,12 +381,12 @@ function stepper(label, value, max, onChange, kind, min = 0, gauge = null) {
         ? el("div", { style: "margin-top:8px;max-width:160px" }, gauge) : null),
     el("div", { class: "stepper" },
       el("button", {
-        class: "stepper-btn", "aria-label": `Lower ${label}`,
+        class: "stepper-btn", "aria-label": `Lower ${label}`, "data-bot": "vital-step", "data-bot-track": label, "data-bot-dir": "down",
         disabled: min != null && v <= min, onclick: () => onChange(v - 1)
       }, "−"),
       el("span", { class: "stepper-value" }, odometer(v, `step:${label}`)),
       el("button", {
-        class: "stepper-btn", "aria-label": `Raise ${label}`,
+        class: "stepper-btn", "aria-label": `Raise ${label}`, "data-bot": "vital-step", "data-bot-track": label, "data-bot-dir": "up",
         disabled: max != null && v >= max, onclick: () => onChange(v + 1)
       }, "+")));
 }
@@ -376,12 +400,12 @@ function statusNotes(ch, hMax, pMax, rerender) {
       "deathRoll", ch.state.stabilized || ch.state.dead ? "rally" : "death"]);
   }
   if (ch.state.hope === 0) notes.push(["Breakdown", "You can talk, move and flee, but cannot roll attributes or use talents until rallied.", "breakdown", "rally"]);
-  if (tracksBliss(ch) && ch.state.bliss >= ch.state.hope && ch.state.hope > 0)
+  if (tracksBliss(ch) && (ch.state.bliss ?? 0) >= ch.state.hope)
     notes.push(["Lost in the Electric State", "Bliss has caught your Hope. You cannot leave a neuroscape on your own — someone must pull the helmet off, and that costs everything.", "bliss", "pullOut"]);
   if (ch.state.frozen) notes.push(["Frozen", "Whatever just happened stopped you dead. You lose your next turn — clear this once you have sat it out.", "traumaticEvent", "unfreeze"]);
   if (!notes.length) return null;
   return el("div", { style: "margin-top:8px" },
-    ...notes.map(([title, text, ruleId, action]) => el("div", { class: "card", style: "border-left:3px solid var(--danger)" },
+    ...notes.map(([title, text, ruleId, action]) => el("div", { class: "card", style: "border-left:3px solid var(--danger)", "data-bot": "status-note", "data-bot-kind": ruleId },
       el("strong", {}, title), el("p", { class: "faint" }, text), ruleLink(ruleId),
       action === "death"
         ? el("button", {

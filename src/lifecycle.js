@@ -294,7 +294,7 @@ function build(rerender) {
   const OPTION_ICON = { resting: "bed", nurse: "med", slept: "moon", fed: "food", cold: "snow",
     extremeCold: "snow", travelled: "car", neurocastToday: "helmet" };
   const chip = (label, key) => el("label", { class: "chip-toggle" },
-    el("input", { type: "checkbox", checked: opts[key], onchange: (e) => { opts[key] = e.target.checked; } }),
+    el("input", { type: "checkbox", checked: opts[key], "data-bot": "time-option", "data-bot-key": key, onchange: (e) => { opts[key] = e.target.checked; } }),
     icon(OPTION_ICON[key] || "info", { size: 18 }), el("span", {}, label));
 
   wrap.append(el("div", { class: "chip-set", role: "group", "aria-label": "What happened" },
@@ -312,8 +312,8 @@ function build(rerender) {
 
   // Tension → Hope
   if (chars.length > 1) {
-    const a = el("select", { "aria-label": "First Traveler" }, ...chars.map((c) => el("option", { value: c.id }, c.name)));
-    const b = el("select", { "aria-label": "Second Traveler" }, ...chars.map((c, i) => el("option", { value: c.id, selected: i === 1 }, c.name)));
+    const a = el("select", { "aria-label": "First Traveler", "data-bot": "talk-first" }, ...chars.map((c) => el("option", { value: c.id }, c.name)));
+    const b = el("select", { "aria-label": "Second Traveler", "data-bot": "talk-second" }, ...chars.map((c, i) => el("option", { value: c.id, selected: i === 1 }, c.name)));
     wrap.append(el("div", { class: "card" }, el("h3", {}, "Talk it through"),
       el("p", { class: "faint" }, "A quiet Stretch: both drop a step of Tension and get a Hope back."),
       // The two people at the table, face to face, above the two pickers.
@@ -321,7 +321,7 @@ function build(rerender) {
       related([["#/tension", "Tension", "link"]]),
       el("div", { class: "field" }, a), el("div", { class: "field" }, b),
       el("button", {
-        class: "btn btn-block", onclick: async () => {
+        class: "btn btn-block", "data-bot": "talk-go", onclick: async () => {
           const res = reduceTension(a.value, b.value);
           if (!res.ok) { showToast(res.reason, "danger"); return; }
           await summary("Tension reduced", res.notes, rerender);
@@ -351,9 +351,9 @@ function build(rerender) {
   wrap.append(...actionBar({
     lead: el("span", { class: "pool" }, clock.shift || "Morning", el("small", {}, `Day ${clock.day || 1}`)),
     children: [
-      el("button", { class: "btn", onclick: () => fire("stretch", opts, rerender) }, "Stretch"),
-      el("button", { class: "btn btn-primary", onclick: () => fire("shift", opts, rerender) }, "Shift"),
-      el("button", { class: "btn", onclick: () => fire("day", opts, rerender) }, "Day")
+      el("button", { class: "btn", "data-bot": "time-stretch", onclick: () => fire("stretch", opts, rerender) }, "Stretch"),
+      el("button", { class: "btn btn-primary", "data-bot": "time-shift", onclick: () => fire("shift", opts, rerender) }, "Shift"),
+      el("button", { class: "btn", "data-bot": "time-day", onclick: () => fire("day", opts, rerender) }, "Day")
     ]
   }));
   return wrap;

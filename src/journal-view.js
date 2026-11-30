@@ -100,9 +100,9 @@ export function buildJournal(rerender, state, beat, j) {
     // Choosing is one of the three ways in: the choice itself goes on the page.
     const mark = () => addJournal({ kind: "choice", text: c.label });
     grid.append(c.href
-      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, onclick: mark }, c.label)
+      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, onclick: mark }, c.label)
       : el("button", {
-          class: "btn" + (c.primary ? " btn-primary" : ""),
+          class: "btn" + (c.primary ? " btn-primary" : ""), "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, 
           onclick: async () => { mark(); haptic(); advance(c.act); if (c.act === "scene") await soloCard(); rerender(); }
         }, c.label));
   }

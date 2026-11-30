@@ -73,7 +73,7 @@ export function homeScreen() {
   } else {
     const list = el("ul", { class: "list" });
     for (const c of chars) {
-      list.append(el("li", {}, el("a", { href: `#/sheet/${c.id}`, class: "roster-row" },
+      list.append(el("li", {}, el("a", { href: `#/sheet/${c.id}`, class: "roster-row", "data-bot": "traveler", "data-bot-id": c.id, "data-bot-name": c.name || "", "data-bot-archetype": c.archetype, "data-bot-dead": c.state?.dead ? "1" : null },
         el("span", { class: "roster-face" }, portrait(c, { size: 48, frame: false }),
           el("span", { class: "roster-badge" }, archetypeGlyph(c.archetype, 16))),
         el("div", { class: "roster-body" },

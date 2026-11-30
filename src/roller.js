@@ -186,6 +186,7 @@ function build(rerender) {
         // The chosen attribute is marked, not lit: Roll is the one lit button here.
         class: "btn" + (pending.attr === a.id ? " is-picked" : ""),
         "aria-pressed": pending.attr === a.id ? "true" : "false",
+        "data-bot": "attr-pick", "data-bot-attr": a.id, "data-bot-value": ch.attributes[a.id], "data-bot-picked": pending.attr === a.id ? "1" : null,
         onclick: () => { haptic(); pending.attr = a.id; pending.talents = []; pending.result = null; rerender(); }
       }, el("span", { class: "attr-name" }, a.label), " ", el("span", { class: "attr-val" }, ch.attributes[a.id])))),
     // Which one to roll is the first thing a newcomer cannot answer: say what each is for.
@@ -222,6 +223,7 @@ function build(rerender) {
       ...talents.map((t) => el("label", { class: "chip-toggle", title: t.effect.when || "" },
         el("input", {
           type: "checkbox", "aria-label": `${t.name}${t.effect.when ? ` — ${t.effect.when}` : ""}`,
+          "data-bot": "talent-chip", "data-bot-talent": t.id, "data-bot-dice": t.effect.bonus || 0,
           checked: pending.talents.includes(t.id),
           onchange: (e) => {
             pending.talents = e.target.checked ? [...pending.talents, t.id] : pending.talents.filter((x) => x !== t.id);
@@ -298,7 +300,7 @@ function build(rerender) {
   // Everything else that can change a pool, folded: most rolls need none of it. It opens
   // by itself when something in it is already in play.
   const more = el("details", { class: "dice-more", ontoggle: (e) => { pending.moreOpen = e.target.open; } },
-    el("summary", {}, "Gear, helpers, modifiers…"));
+    el("summary", { "data-bot": "dice-more" }, "Gear, helpers, modifiers…"));
   more.open = !!(pending.moreOpen || pending.gear || pending.helpers || pending.modifier || pending.opposedId
     || pending.driving || pending.gearItem != null);
 
@@ -343,14 +345,14 @@ function build(rerender) {
   if (gearItems.length && !onNetwork) {
     more.append(el("div", { class: "field" }, el("label", {}, "Gear"),
       el("select", {
-        "aria-label": "Gear",
+        "aria-label": "Gear", "data-bot": "gear-item",
         onchange: (e) => {
           const i = e.target.value === "" ? null : Number(e.target.value);
           pending.gearItem = i; pending.gearItemName = i == null ? null : items[i].name; pending.result = null; rerender();
         }
       },
         el("option", { value: "" }, chosen && byWeapon >= 0 ? `${chosen.name}` : "—"),
-        ...gearItems.map(([it, i]) => el("option", { value: i, selected: picked === i },
+        ...gearItems.map(([it, i]) => el("option", { value: i, selected: picked === i, "data-bot-bonus": it.bonus ?? 0, "data-bot-name": it.name },
           `${it.name} +${it.bonus ?? 0}${it.bonus === 0 ? " · Busted" : ""}`)))));
   }
 
@@ -409,11 +411,13 @@ function build(rerender) {
     poolPreview({ attr: ch.attributes[pending.attr], boost: talentDice + tension + Math.max(0, shift),
       penalty: Math.max(0, -shift), gear: pool.gear }),
     el("div", { class: "actionbar-inner" },
-      el("span", { class: "pool" }, `${pool.base + pool.gear}`, " ",
+      el("span", { class: "pool", "data-bot": "dice-pool", "data-bot-who": ch.id, "data-bot-attr": pending.attr,
+        "data-bot-base": pool.base, "data-bot-gear": pool.gear, "data-bot-extras": tags.length,
+        "data-bot-modifiers": (pending.modifier || 0) + (pending.helpers || 0) + (pending.gear || 0) + (pending.driving ? 1 : 0) + (pending.weaponId ? 1 : 0) }, `${pool.base + pool.gear}`, " ",
         el("small", {}, `${pool.base} base · ${pool.gear} gear`)),
       // The same pool gets rolled three times running in a fight — say so, so the button
       // reads as a repeat rather than as something that might have kept the old result.
-      el("button", { class: "btn btn-primary", onclick: () => doRoll(ch, pool, rerender, false) },
+      el("button", { class: "btn btn-primary", "data-bot": "roll-go", onclick: () => doRoll(ch, pool, rerender, false) },
         pending.result ? "Roll again" : "Roll"),
       Settings.manualDice()
         ? el("button", { class: "btn", onclick: () => doRoll(ch, pool, rerender, true) }, "Enter dice")
@@ -534,7 +538,10 @@ function resultCard(ch, pool, legality, rerender) {
   const total = successes(r);
   const rolling = !!pending.fresh;
   pending.fresh = false;
-  const card = el("div", { class: "card result-card", "aria-live": "polite" },
+  const card = el("div", { class: "card result-card", "aria-live": "polite",
+    "data-bot": "roll-result", "data-bot-who": ch.id, "data-bot-base": r.base.join(" "), "data-bot-gear": r.gear.join(" "),
+    "data-bot-successes": total, "data-bot-pushed": r.pushed ? "1" : "0",
+    "data-bot-hopelost": r.pushed ? (r.hopeLost || 0) : null, "data-bot-geardamage": r.pushed ? (r.gearDamage || 0) : null },
     // A rubber stamp across the result: the verdict before the numbers.
     el("span", { class: `result-stamp ${total ? "is-success" : "is-failure"}${r.pushed ? " is-pushed" : ""}`, "aria-hidden": "true" },
       r.pushed ? "Pushed" : total ? "Success" : "Failure"),
@@ -564,6 +571,7 @@ function resultCard(ch, pool, legality, rerender) {
     } else {
       card.append(el("button", {
         class: "btn btn-block" + (legality.must ? " btn-primary" : ""),
+        "data-bot": "roll-push", "data-bot-dice": rerollable,
         onclick: () => doPush(ch, pool, rerender)
       }, legality.must ? `Push (${rerollable} dice — a trauma compels you)` : `Push ${rerollable} dice`));
       card.append(el("p", { class: "faint" }, "Each 1 on a base die costs a point of Hope; each 1 on a gear die degrades the gear."));
@@ -919,7 +927,7 @@ export async function damageDialog(ch, onDone, { amount: preset = null } = {}) {
   // Default to what this attack actually did: the weapon's damage plus every extra 6.
   const sixes = pending?.result ? successes(pending.result) : 0;
   const amount = el("input", {
-    type: "number", min: "0", "aria-label": "Damage",
+    type: "number", min: "0", "aria-label": "Damage", "data-bot": "damage-amount",
     value: String(preset ?? (sixes ? damageWithExtras(ch, pending.weaponId, sixes) : 1))
   });
   const threatArmor = combatTarget?.kind === "threat" ? bestiaryEntry(combatTarget.threatId)?.armor || 0 : 0;
@@ -927,7 +935,7 @@ export async function damageDialog(ch, onDone, { amount: preset = null } = {}) {
   const victim = combatTarget && combatTarget.id !== ch.id
     ? (combatTarget.kind === "traveler" ? getCharacter(combatTarget.id) : null)
     : ch;
-  const armor = el("select", { "aria-label": "Armor or cover" },
+  const armor = el("select", { "aria-label": "Armor or cover", "data-bot": "damage-armor" },
     el("option", { value: "0" }, "None"),
     ...BODY_ARMOR.map((a) => el("option", { value: a.armor, selected: victim?.state?.armor === a.id }, `${a.name} (${a.armor})`)),
     ...COVER.map((c) => el("option", { value: c.armor }, `Cover: ${c.name} (${c.armor})`)),
