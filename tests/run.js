@@ -1780,6 +1780,19 @@ await test("playtest 2: a fight ended with the other side standing is a lost fig
   assert.equal(store.getJourney().fightWon, false);
 });
 
+await test("a Shift past Night ends the day: injury clocks tick, the date moves", () => {
+  store.resetAll();
+  const ch = makeChar({ conditions: [{ id: "a", name: "Broken arm", heal: 3, surgery: false, effects: [] }] });
+  store.saveJourney({ destination: "x", shift: "Evening", day: 1 });
+  lifecycle.advanceTime("shift", { fed: true, resting: true });
+  assert.equal(store.getCharacter(ch.id).conditions[0].heal, 3, "an ordinary Shift is not a day");
+  lifecycle.advanceTime("shift", { fed: true, resting: true, slept: true });
+  assert.equal(store.getCharacter(ch.id).conditions[0].heal, 2, "the Shift that ends the Night does");
+  assert.equal(store.getJourney().day, 2);
+  lifecycle.advanceTime("day", { fed: true });
+  assert.equal(store.getJourney().day, 3, "the Day button moves the date too");
+});
+
 const failed = results.filter((r) => r[0] === "FAIL");
 for (const [status, name, msg] of results) {
   console.log(`${status === "pass" ? "  ok" : "FAIL"}  ${name}${msg ? `\n        ${msg}` : ""}`);

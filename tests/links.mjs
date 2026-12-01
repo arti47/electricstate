@@ -68,6 +68,7 @@ for (const [k, fs] of orphans) console.log(`READ, NEVER WRITTEN  ${k.padEnd(22)}
 const VIEW_ONLY = {
   "src/router.js": ["observer", "trayOpen", "trayHash", "enterTimer", "lastTab"],   // chrome, not game
   "src/scene.js": ["mounted"],                                                     // the background is built once
+  "src/lifecycle.js": ["crossedHere"],                                             // which button is lit, this visit
   "src/settings.js": ["cache", "wakeLock"],                                        // device settings, not campaign
   "src/sheet.js": ["lastShown", "lastOpts"],                                       // what the bar last showed, by id
   "src/sound.js": ["ctx"],

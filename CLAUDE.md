@@ -852,3 +852,17 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     fold; *Back to the fight* closes the tray when already on the tracker.
   - A lone Traveler re-rolls Traveler events 4–6 within 1–3 (`solo.travelerEvent()`, house
     ruling — those need a second Traveler). Journey and Tension *Done* go to Play. Plurals.
+- **Walkthrough round (scripted solo playthrough).** Found while scripting every rule once:
+  a Threat whose weapon is out of reach now closes one zone and attacks if that brings it in
+  range (move + action, :4885) instead of dead-ending; a hunger roll that holds up still says
+  so (and that the Traveler is hungry); the debrief counts only story play (beats, choices,
+  your lines, rolls other than Improvement, a Stop ended since the last debrief —
+  `stop.endedAt`), so it never re-offers a roll right after one.
+  - **A Day is four Shifts.** The Shift that rolls past Night runs the day's effects (healing
+    clocks, hunger, Bliss decay); the Day button now advances the date as well. Before, a
+    player who only pressed Shift never healed an injury.
+  - **A downed sheet lights the way on, not Roll dice** (attribute rolls are forbidden at 0
+    Health or 0 Hope): dying → Roll for death; stabilized or broken → **Let time pass**
+    (`#/time`); dead → **Back to Play**. Time lights **Back to Play** once a boundary has been
+    crossed on this visit (`crossedHere`, view-only, cleared on hashchange). The novice walk
+    looped on both screens.

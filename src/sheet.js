@@ -296,11 +296,18 @@ function build(ch, rerender) {
   // While a fight is running the sheet is a detour from it: the way back is the lit button.
   const fighting = getJourney()?.combat?.active;
   const dying = (ch.state?.health ?? 1) === 0 && !ch.state?.dead && !ch.state?.stabilized && !isDronePilot(ch);
+  // Down but out of danger (stabilized at 0 Health, or broken at 0 Hope) or dead: no attribute
+  // roll is allowed, so the lit button is the way on — time to come round, or back to Play.
+  const dead = !!ch.state?.dead;
+  const out = dead || ch.state?.hope === 0 || ((ch.state?.health ?? 1) === 0 && !isDronePilot(ch));
   if (fighting) wrap.append(el("a", { class: "btn btn-primary btn-block", href: "#/combat", style: "margin-bottom:8px" }, "Back to the fight"));
+  else if (out && !dying) wrap.append(dead
+    ? el("a", { class: "btn btn-primary btn-block", href: "#/session", style: "margin-bottom:8px" }, "Back to Play")
+    : el("a", { class: "btn btn-primary btn-block", href: "#/time", style: "margin-bottom:8px" }, "Let time pass"));
   wrap.append(el("div", { class: "btn-grid" },
     // Rolling opens the dice tray over the sheet, already holding this Traveler's pool.
     // Dying, the death roll is the thing to press — not an attribute roll the rules forbid.
-    el("button", { class: "btn" + (fighting || dying ? "" : " btn-primary"), onclick: async () => {
+    el("button", { class: "btn" + (fighting || dying || out ? "" : " btn-primary"), onclick: async () => {
       const [{ rollFor }, { openTray }] = await Promise.all([import("./roller.js"), import("./router.js")]);
       rollFor(ch.id); openTray();
     } }, "Roll dice"),

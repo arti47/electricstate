@@ -497,11 +497,30 @@ async function enemyAttack(combatant, c, rerender) {
   });
   if (!go) return;
 
-  const close = range.value === "engaged";
   const natural = weapon.value === "__natural";
   const w = natural ? { bonus: 0, damage: t.damage, min: "engaged", max: "engaged" } : findWeapon(weapon.value);
-  const penalty = rangePenalty(w, range.value);
-  if (penalty === null) { showToast(`Out of range for ${natural ? "that" : w.name}.`, "danger"); return; }
+  let penalty = rangePenalty(w, range.value);
+  // Out of reach: a turn is a move and an action (transcript :4885), so the Threat closes a
+  // zone toward its target first, then attacks if that brings it within reach. A Threat
+  // used to stop dead here with "Out of range", and the fight could not go on.
+  if (penalty === null) {
+    const tgt = c.combatants.find((x) => x.id === target.value);
+    const step = Math.sign((tgt?.zone ?? combatant.zone) - combatant.zone);
+    if (!step) { showToast(`Out of range for ${natural ? "that" : w.name}.`, "danger"); return; }
+    const moved = { ...combatant, zone: combatant.zone + step };
+    c = { ...c, combatants: c.combatants.map((x) => (x.id === combatant.id ? moved : x)) };
+    combatant = moved;
+    range.value = bandFor(tgt);
+    penalty = rangePenalty(w, range.value);
+    if (penalty === null) {
+      writeCombat({ ...c, combatants: c.combatants.map((x) => (x.id === combatant.id ? { ...x, acted: true } : x)) });
+      showToast(`${combatant.name} closes in — zone ${combatant.zone}. Still out of reach this turn.`);
+      rerender();
+      return;
+    }
+    showToast(`${combatant.name} closes in to zone ${combatant.zone}.`);
+  }
+  const close = range.value === "engaged";
   const attr = (close ? t.strength : t.agility) ?? 3;
   const dice = rollDice(Math.max(1, attr + (w.bonus || 0) + penalty));
   const hits = countSixes(dice);

@@ -93,7 +93,7 @@ export function attachThreat(id, threat) {
 export function leaveStop(id) {
   const stop = listStops().find((s) => s.id === id);
   if (!stop) return null;
-  const left = saveStop({ ...stop, left: true });
+  const left = saveStop({ ...stop, left: true, endedAt: Date.now() });
   const j = getJourney() || {};
   if (j.activeStopId === id) setActiveStop(null);
   return left;
@@ -102,7 +102,7 @@ export function leaveStop(id) {
 export function resolveStop(id) {
   const stop = listStops().find((s) => s.id === id);
   if (!stop) return null;
-  return saveStop({ ...stop, resolved: true });
+  return saveStop({ ...stop, resolved: true, endedAt: Date.now() });
 }
 
 /** Shared renderer, so a Stop looks the same whoever rolled it. */

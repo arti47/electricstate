@@ -53,6 +53,10 @@ export function advanceTime(unit, options = {}) {
   const notes = [];
   const journey = getJourney() || {};
 
+  // A Day is four Shifts: the Shift that rolls the clock past Night is the day's end too, so
+  // healing clocks, hunger and Bliss decay run on it — not only on the Day button.
+  const lastShift = SHIFT_NAMES[SHIFT_NAMES.length - 1];
+  const dayEnds = unit === "day" || (unit === "shift" && (journey.shift || SHIFT_NAMES[0]) === lastShift);
   for (const raw of listCharacters()) {
     const ch = structuredClone(raw);
     const hMax = maxHealth(ch), pMax = maxHope(ch);
@@ -107,7 +111,7 @@ export function advanceTime(unit, options = {}) {
       }
     }
 
-    if (unit === "day") {
+    if (dayEnds) {
       // Bliss fades by one, but each point may stick for good.
       if (tracksBliss(ch) && ch.state.bliss > (ch.state.permanentBliss || 0) && !options.neurocastToday) {
         const die = d6();
@@ -125,7 +129,9 @@ export function advanceTime(unit, options = {}) {
         const dice = rollDice(ch.attributes.strength);
         const ok = countSixes(dice) > 0;
         logRoll({ by: name, label: "Hunger", dice, outcome: ok ? "endured" : "1 damage" });
-        if (!ok) notes.push(`${name} goes hungry — 1 damage.${downNote(harm(ch, 1))}`);
+        // Said either way: a Traveler who holds up is still hungry, and heals nothing until fed.
+        notes.push(ok ? `${name} goes without food and holds up (Strength roll), but is hungry — no recovery until fed.`
+          : `${name} goes hungry — 1 damage.${downNote(harm(ch, 1))}`);
         ch.state.flags.hungry = true;
       } else if (options.fed) {
         ch.state.flags.hungry = false;
@@ -162,6 +168,11 @@ export function advanceTime(unit, options = {}) {
       saveJourney({ ...j, shift: SHIFT_NAMES[next], day: (j.day || 1) + (next === 0 ? 1 : 0) });
       notes.push(`It is now ${SHIFT_NAMES[next]}.`);
     }
+  }
+
+  if (unit === "day") {
+    const j = getJourney();
+    if (j) saveJourney({ ...j, day: (j.day || 1) + 1 });
   }
 
   if (!notes.length) notes.push("Nothing changed.");
@@ -359,14 +370,21 @@ function build(rerender) {
     lead: el("span", { class: "pool" }, clock.shift || "Morning", el("small", {}, `Day ${clock.day || 1}`)),
     children: [
       el("button", { class: "btn", "data-bot": "time-stretch", onclick: () => fire("stretch", opts, rerender) }, "Stretch"),
-      el("button", { class: "btn btn-primary", "data-bot": "time-shift", onclick: () => fire("shift", opts, rerender) }, "Shift"),
-      el("button", { class: "btn", "data-bot": "time-day", onclick: () => fire("day", opts, rerender) }, "Day")
+      el("button", { class: "btn" + (crossedHere ? "" : " btn-primary"), "data-bot": "time-shift", onclick: () => fire("shift", opts, rerender) }, "Shift"),
+      el("button", { class: "btn", "data-bot": "time-day", onclick: () => fire("day", opts, rerender) }, "Day"),
+      crossedHere ? el("a", { class: "btn btn-primary", href: "#/session" }, "Back to Play") : null
     ]
   }));
   return wrap;
 }
 
+// Time is a detour from Play: once a boundary has been crossed on this visit, the way back is
+// the lit button. Cleared on any navigation, so it only ever describes the screen in view.
+let crossedHere = false;
+if (typeof window !== "undefined") window.addEventListener("hashchange", () => { crossedHere = false; });
+
 async function fire(unit, opts, rerender) {
+  crossedHere = true;
   const notes = advanceTime(unit, opts);
   await summary(`End of ${unit}`, notes, rerender);
 }
@@ -445,7 +463,13 @@ async function debrief(rerender) {
   const since = getJourney()?.lastDebriefAt || 0;
   const played = getSessionLog().length
     || getRollLog().some((r) => (r.ts || 0) > since && r.label !== "Improvement")
-    || getJournal().some((e) => e.session === n && e.kind !== "session" && e.kind !== "chapter");
+    // Story only: the debrief's own aftermath (a raised attribute moving max Health, a talent
+    // learned) writes consequence lines into the next session, and those are not play.
+    || getJournal().some((e) => e.session === n && ["beat", "choice", "mine", "answer", "roll", "oracle"].includes(e.kind))
+    // A Stop settled or driven out of since then, on any screen (the Solo tools write no log).
+    || (getJourney()?.stops || []).some((s) => (s.endedAt || 0) > since)
+    // A save from before stops were stamped: an ended Stop with no stamp still counts once.
+    || (!since && (getJourney()?.stops || []).some((s) => (s.resolved || s.left) && !s.endedAt));
   if (!played) {
     await modal({
       title: "Nothing to debrief yet",
