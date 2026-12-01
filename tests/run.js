@@ -1725,6 +1725,61 @@ await test("playtest: in group play the move passes round the table", async () =
   assert.notEqual(session.whoseTurn().name, first, "the next beat belongs to the next Traveler");
 });
 
+await test("playtest 2: a Stop you drive out of is behind you and counts as played", async () => {
+  const stops = await import("../src/stops.js");
+  const play = await import("../src/play.js");
+  store.resetAll();
+  makeChar({ name: "Driver" });
+  store.saveJourney({ destination: "x", vehicle: { name: "Van" }, length: "short" });
+  const st = stops.saveStop(stops.makeStop("Here"), { makeActive: true });
+  stops.setActiveStop(st.id);
+  stops.leaveStop(st.id);
+  assert.equal(stops.activeStop(), null, "no longer the Stop you are at");
+  assert.equal(stops.listStops()[0].left, true);
+  assert.equal(stops.listStops()[0].resolved, false, "left unresolved, not resolved");
+  assert.doesNotThrow(() => play.whatNow ? play.whatNow() : null);
+});
+
+await test("playtest 2: an infected wound blocks healing like a disease", () => {
+  store.resetAll();
+  const ch = makeChar({ name: "Sick" });
+  store.saveCharacter({ ...store.getCharacter(ch.id), state: { ...store.getCharacter(ch.id).state, health: 2 },
+    conditions: [{ id: "w", name: "Infected wound", kind: "injury", effects: [{ rule: "disease", virulence: 6 }] }] });
+  lifecycle.advanceTime("shift", { resting: true, fed: true });
+  assert.equal(store.getCharacter(ch.id).state.health, 2);
+});
+
+await test("playtest 2: a Shift at 0 Health rallies alone to 1, unless hunger blocks it", () => {
+  store.resetAll();
+  const a = makeChar({ name: "Down" });
+  const b = makeChar({ name: "Hungry" });
+  store.saveCharacter({ ...store.getCharacter(a.id), state: { ...store.getCharacter(a.id).state, health: 0 } });
+  const hb = store.getCharacter(b.id);
+  store.saveCharacter({ ...hb, state: { ...hb.state, health: 0, flags: { ...(hb.state.flags || {}), hungry: true } } });
+  lifecycle.advanceTime("shift", { resting: true, fed: true });
+  assert.equal(store.getCharacter(a.id).state.health, 1, "rallies alone, and the rally is this Shift's recovery");
+  assert.equal(store.getCharacter(b.id).state.health, 0, "hunger blocks recovery");
+});
+
+await test("playtest 2: a lone Traveler never draws a two-Traveler event", async () => {
+  const solo = await import("../src/solo.js");
+  store.resetAll();
+  makeChar({ name: "Alone" });
+  for (let i = 0; i < 200; i++) assert.ok(solo.travelerEvent().d6 <= 3);
+});
+
+await test("playtest 2: a fight ended with the other side standing is a lost fight", async () => {
+  const combatMod = await import("../src/combat.js");
+  store.resetAll();
+  makeChar({ name: "Fighter" });
+  store.saveJourney({ destination: "x" });
+  combatMod.startCombat("travelers");
+  const c = combatMod.getCombat();
+  store.saveJourney({ ...store.getJourney(), combat: { ...c, combatants: [...c.combatants, { id: "t", kind: "threat", side: "enemies", health: 3, zone: 1 }] } });
+  combatMod.endCombat();
+  assert.equal(store.getJourney().fightWon, false);
+});
+
 const failed = results.filter((r) => r[0] === "FAIL");
 for (const [status, name, msg] of results) {
   console.log(`${status === "pass" ? "  ok" : "FAIL"}  ${name}${msg ? `\n        ${msg}` : ""}`);

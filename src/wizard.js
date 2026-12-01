@@ -627,7 +627,7 @@ export function routeCard(j) {
   const stops = listStops();
   const current = activeStop();
   const length = JOURNEY_LENGTH.find((l) => l.id === j?.length);
-  const played = stops.filter((st) => st.resolved).length;
+  const played = stops.filter((st) => st.resolved || st.left).length;
   return el("div", { class: "route-card" },
     routeStrip({ planned: length ? length.stops[0] : 0, played, current: !!(current && !current.resolved) }),
     el("div", { class: "route-ends" },
@@ -643,7 +643,7 @@ function roadMap(j) {
   const stops = listStops();
   const current = activeStop();
   const length = JOURNEY_LENGTH.find((l) => l.id === j?.length);
-  const resolved = stops.filter((st) => st.resolved);
+  const resolved = stops.filter((st) => st.resolved || st.left);
   const planned = Math.max(length ? length.stops[0] : 0, resolved.length + (current && !current.resolved ? 1 : 0));
   const features = j?.routeFeatures || [];
   const seen = j?.director?.routeSeen || 0;
@@ -840,8 +840,8 @@ function buildJourney(rerender) {
     lead: el("span", { class: "faint" }, missing.length ? `Still needs ${missing.join(", ")}` : "Ready to set out"),
     children: missing.length
       ? [el("button", { class: "btn btn-primary", onclick: rollRest }, "Roll the rest"),
-         el("a", { class: "btn", href: "#/home" }, "Done")]
-      : [el("a", { class: "btn btn-primary", href: "#/home" }, "Done")]
+         el("a", { class: "btn", href: listCharacters().length ? "#/session" : "#/home" }, "Done")]
+      : [el("a", { class: "btn btn-primary", href: listCharacters().length ? "#/session" : "#/home" }, "Done")]
   }));
   return wrap;
 }
@@ -941,7 +941,7 @@ function buildTension(rerender) {
     lead: el("span", { class: "faint" }, anySet ? "Tension is set" : "Nobody feels anything yet"),
     children: anySet
       ? [el("button", { class: "btn", onclick: rollStart }, "Roll it again"),
-         el("a", { class: "btn btn-primary", href: "#/home" }, "Done")]
+         el("a", { class: "btn btn-primary", href: listCharacters().length ? "#/session" : "#/home" }, "Done")]
       : [el("button", { class: "btn btn-primary", "data-bot": "tension-roll", onclick: rollStart }, "Roll starting Tension")]
   }));
   return wrap;

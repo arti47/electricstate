@@ -3,9 +3,9 @@
 import { el, d6, uid, rollDice, countSixes, clamp } from "./core.js";
 import { RECOVERY, BLISS, ADVANCEMENT, SHIFT_NAMES, SHIFTS_PER_DAY, TIME_UNITS, ATTRIBUTES,
          ARCHETYPES, TALENTS, TENSION, HAZARD_RULES } from "../data.js";
-import { maxHealth, maxHope, tracksBliss, needsFood, healsByResting, harm } from "./derived.js";
+import { maxHealth, maxHope, tracksBliss, needsFood, healsByResting, harm, isSick } from "./derived.js";
 import { listCharacters, saveCharacter, getJourney, saveJourney, logRoll, noteEvent, getSessionLog,
-         clearSessionLog, snapshot, undoLast, canUndo } from "./store.js";
+         clearSessionLog, snapshot, undoLast, canUndo, getRollLog } from "./store.js";
 import { talent as findTalent } from "./rules.js";
 import { activeStop, setActiveStop } from "./stops.js";
 import { skyArc, portrait } from "./graphics.js";
@@ -59,13 +59,18 @@ export function advanceTime(unit, options = {}) {
     const name = ch.name || "Unnamed";
     ch.state.flags = ch.state.flags || {};
 
+    // Unaided rally after a Stretch: 1 Health, only while Incapacitated. A Shift or a day is
+    // made of Stretches, so it rallies too. Not a drone's Hull: that needs repairing.
+    let rallied = false;
+    // …unless something blocks recovery, like disease or hunger (transcript :5449).
+    const noRecovery = isSick(ch) || ch.state.flags.hungry || ch.state.flags.cold;
+    if (ch.state.health === 0 && !ch.state.dead && healsByResting(ch) && !noRecovery) {
+      rallied = true;
+      ch.state.health = 1;
+      ch.state.death = null;
+      notes.push(`${name} rallies alone — 1 Health.`);
+    }
     if (unit === "stretch") {
-      // Unaided rally after a Stretch: 1 Health, only while Incapacitated.
-      if (ch.state.health === 0 && !ch.state.dead) {
-        ch.state.health = 1;
-        ch.state.death = null;
-        notes.push(`${name} rallies alone — 1 Health.`);
-      }
       // Extreme cold bites every Stretch rather than every Shift.
       if (options.cold && options.extremeCold) notes.push(...exposure(ch, name));
     }
@@ -75,11 +80,11 @@ export function advanceTime(unit, options = {}) {
       if (options.cold && !options.extremeCold) notes.push(...exposure(ch, name));
       if (!options.cold) ch.state.flags.cold = false;
 
-      const blocked = (ch.conditions || []).some((c) => c.kind === "disease") ||
+      const blocked = isSick(ch) ||
         ch.state.flags.hungry || ch.state.flags.cold;
       if (!healsByResting(ch) && ch.state.health < hMax) {
         notes.push(`${name} is a drone — rest does nothing. It needs repairing.`);
-      } else if (options.resting && ch.state.health > 0 && ch.state.health < hMax && !blocked) {
+      } else if (options.resting && !rallied && ch.state.health > 0 && ch.state.health < hMax && !blocked) {
         const rate = options.nurse ? RECOVERY.healthPerShiftWithNurse : RECOVERY.healthPerShift;
         ch.state.health = clamp(ch.state.health + rate, 0, hMax);
         notes.push(`${name} heals ${rate} Health.`);
@@ -160,8 +165,12 @@ export function advanceTime(unit, options = {}) {
   }
 
   if (!notes.length) notes.push("Nothing changed.");
-  // The debrief asks what the session was about; this is where the answer accumulates.
-  noteEvent(unit, notes.filter((n) => n !== "Nothing changed.").join(" "));
+  // The debrief asks what the session was about; this is where the answer accumulates. A
+  // boundary that changed nothing still passed: it says so rather than leaving a blank line.
+  const told = notes.filter((n) => n !== "Nothing changed.").join(" ") || `A ${unit} passes.`;
+  noteEvent(unit, told);
+  // …and the journal says time went by, so the diary keeps the same clock as the Time screen.
+  if (journalMode()) addJournal({ kind: "consequence", text: `A ${unit} passes. ${told === `A ${unit} passes.` ? "" : told}`.trim() });
   return notes;
 }
 
@@ -431,6 +440,20 @@ async function debrief(rerender) {
   // the moment an advancement choice is made, so pressing End the session again — or the
   // page dying mid-debrief — never grants a second roll for the same session.
   const n = sessionNo();
+  // A session has to have happened to be debriefed: closing an empty one straight after the
+  // last debrief would be a free advancement roll.
+  const since = getJourney()?.lastDebriefAt || 0;
+  const played = getSessionLog().length
+    || getRollLog().some((r) => (r.ts || 0) > since && r.label !== "Improvement")
+    || getJournal().some((e) => e.session === n && e.kind !== "session" && e.kind !== "chapter");
+  if (!played) {
+    await modal({
+      title: "Nothing to debrief yet",
+      body: el("p", {}, "Nothing has happened since the last debrief. Play the session first; the debrief is where what happened turns into change."),
+      actions: [{ label: "Understood", value: true, class: "btn-primary" }]
+    });
+    return false;
+  }
   const pending = chars.filter((c) => c.state?.debriefedSession !== n && !c.state?.dead);
 
   // "Say how this Traveler followed their Dream this session" is a memory test three weeks
@@ -443,9 +466,12 @@ async function debrief(rerender) {
     const rows = [
       ...record.map((e) => ({ ts: e.ts || 0, label: EVENT_LABEL[e.kind] || (e.kind ? e.kind[0].toUpperCase() + e.kind.slice(1) : "Event"), text: e.text })),
       ...mine.map((e) => ({ ts: e.ts || 0, label: "You wrote", text: e.text }))
-    ].sort((a, b) => a.ts - b.ts).slice(-24);
+    ].sort((a, b) => a.ts - b.ts);
+    // All of it, not the last few: the arrival and the fight are what the debrief is about.
+    const list = el("div", { class: "debrief-record" });
+    body.append(list);
     for (const e of rows) {
-      body.append(el("div", { style: "padding:4px 0;border-top:1px solid var(--line-soft)" },
+      list.append(el("div", { style: "padding:4px 0;border-top:1px solid var(--line-soft)" },
         el("strong", {}, e.label), el("div", { class: "faint" }, e.text || "—")));
     }
     await modal({
@@ -473,15 +499,17 @@ async function debrief(rerender) {
   let summary = null;
   if (journalMode()) {
     const sum = sessionSummary(n);
-    const text = `${sum.beats} beats · ${sum.lines} lines of yours · ${sum.rolls} rolls, ${sum.sixes} sixes${sum.pushes ? ` · ${sum.pushes} pushed` : ""}`;
+    const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+    const text = `${count(sum.beats, "beat")} · ${count(sum.lines, "line")} of yours · ${count(sum.rolls, "roll")}, ${count(sum.sixes, "six", "sixes")}${sum.pushes ? ` · ${sum.pushes} pushed` : ""}`;
     addJournal({ kind: "session", text, summary: sum });
     summary = { sum, text };
   }
   nextSession();
+  saveJourney({ ...(getJourney() || {}), lastDebriefAt: Date.now() });
   // A Stop resolved this session is behind the group now: the next session starts on the
   // road, not back at "That is the Stop" asking for another debrief.
   const done = activeStop();
-  if (done?.resolved) setActiveStop(null);
+  if (done?.resolved || done?.left) setActiveStop(null);
   const { resetDirector } = await import("./session.js");
   resetDirector();
   rerender();

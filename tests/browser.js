@@ -773,6 +773,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
   await page.reload({ waitUntil: "networkidle" });
   await page.evaluate(() => { location.hash = "#/dice"; });
   await page.waitForTimeout(150);
+  // Away from a fight the weapon card waits in the fold: open it, as a player would.
+  await page.evaluate(() => { const d = document.querySelector("#screen .dice-more"); if (d) d.open = true; });
   await page.selectOption('#screen select[aria-label="Weapon"]', "handgun");
   await page.waitForTimeout(120);
   const [nBase, nGear] = (await page.textContent("#screen .actionbar .pool small")).match(/\d+/g).map(Number);
@@ -800,6 +802,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
   await page.reload({ waitUntil: "networkidle" });
   await page.evaluate(() => { location.hash = "#/dice"; });
   await page.waitForTimeout(150);
+  // Away from a fight the weapon card waits in the fold: open it, as a player would.
+  await page.evaluate(() => { const d = document.querySelector("#screen .dice-more"); if (d) d.open = true; });
   await page.selectOption('#screen select[aria-label="Weapon"]', "handgun");
   await page.waitForTimeout(120);
   const [pBase, pGear] = (await page.textContent("#screen .actionbar .pool small")).match(/\d+/g).map(Number);

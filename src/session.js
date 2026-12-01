@@ -10,19 +10,20 @@
 // carry on by hand, or come back and it picks up where the game actually is.
 import { el, d6, pick, randomInt, d66Pick } from "./core.js";
 import { SETTING, LOCATIONS, NPC_QUIRKS, NPC_REACTIONS } from "../data-gm.js";
-import { MINOR_ENCOUNTERS, TRAVELER_EVENTS, CONVERSATION_SUBJECTS, NPC_PERSONALITY, NPC_EMOTION,
+import { MINOR_ENCOUNTERS, CONVERSATION_SUBJECTS, NPC_PERSONALITY, NPC_EMOTION,
          NPC_MOTIVE, NPC_METHOD } from "../data-solo.js";
 import { ROUTE_FEATURES } from "../data-journey.js";
 import { FIRST_NAMES, SURNAMES } from "../data-names.js";
 import { SHIFT_NAMES, FUEL } from "../data.js";
 import { listCharacters, getJourney, saveJourney, noteEvent, getRollLog, addJournal } from "./store.js";
-import { journalMode, callback } from "./journal.js";
+import { journalMode, callback, syncChapters } from "./journal.js";
 import { buildJournal, tidy } from "./journal-view.js";
-import { makeStop, saveStop, activeStop, setActiveStop, advanceCountdown, resolveStop, listStops } from "./stops.js";
+import { makeStop, saveStop, activeStop, setActiveStop, advanceCountdown, resolveStop, leaveStop, listStops } from "./stops.js";
 import { currentStep } from "./play.js";
 import { Settings } from "./settings.js";
 import { getCombat } from "./combat.js";
 import { rollGender, splitPairedName, subj, Subj } from "./pronouns.js";
+import { travelerEvent } from "./solo.js";
 import { rollFor } from "./roller.js";
 import { advanceTime } from "./lifecycle.js";
 import { showToast, explain, modal, diceRow, haptic } from "./ui.js";
@@ -58,6 +59,8 @@ function say(text, kind = "") {
   write({ log: [{ id: `${Date.now()}-${d.log.length}`, text, kind }, ...d.log].slice(0, 40), at: Date.now(), card: null });
   noteEvent("scene", text);
   // In solo play the journal is the record: every beat the game tells is a line in it.
+  // Arriving opens a chapter: the heading goes in before the arrival line, not after it.
+  if (journalMode() && kind === "arrive") syncChapters();
   if (journalMode()) addJournal({ kind: "beat", beat: kind, text });
 }
 
@@ -171,7 +174,7 @@ function travelerEventLine() {
   const cast = listCharacters();
   if (!cast.length) return null;
   const ch = pick(cast);
-  const event = TRAVELER_EVENTS[d6() - 1].event;
+  const event = travelerEvent().event;
   // An event about the Flaw or the Dream says which one, so nobody has to go and look.
   const flaw = /flaw/i.test(event) && ch.flaw ? ` The Flaw: ${String(ch.flaw).replace(/\.$/, "")}.` : "";
   const dream = /dream/i.test(event) && ch.dream ? ` The Dream: ${String(ch.dream).replace(/\.$/, "")}.` : "";
@@ -244,7 +247,9 @@ export function beatFor(state = director()) {
       return { id: "road", heading: "On the road",
         now: state.now,
         you: "You can stop for this or leave it in the mirror. Neither is wrong — an encounter is mood, not an obligation.",
-        choices: [{ label: "Stop and deal with it", act: state.roadside ? "encounter" : "arrive", primary: true },
+        // Someone on the road is an encounter to deal with; a sight is a place you can stop at.
+        choices: [state.roadside ? { label: "Stop and deal with it", act: "encounter", primary: true }
+                  : { label: "Stop here", act: "arrive", primary: true },
                   { label: "Drive past", act: "road" },
                   { label: "Roll for it", href: "#/dice" }] };
 
@@ -427,6 +432,7 @@ export function advance(act) {
   }
 
   if (act === "leave") {
+    if (stop) leaveStop(stop.id);
     const now = "You get back in the car and leave it unresolved. It will still be true tomorrow.";
     say(now, "wrap");
     write({ beat: "wrap", now });
@@ -498,8 +504,22 @@ export function settleChoices(state, beat, lastRoll, j) {
   const rolled = lastRoll && state.at && lastRoll.ts > state.at;
   let choices = beat.choices;
   const fought = state.at && (j?.fightEndedAt || 0) > state.at;
-  if (beat.id === "crisis" && fought) choices = choices.map((c) => ({ ...c, primary: c.act === "resolve" }));
+  // Back from a fight: a won fight settles it; a lost one leaves driving out as the way on.
+  if (beat.id === "crisis" && fought) {
+    const way = j?.fightWon === false ? "leave" : "resolve";
+    choices = choices.map((c) => ({ ...c, primary: c.act === way }));
+  }
   let rolledNow = false;
+  // Somebody down at 0 Health comes before the road: see to the wounded first.
+  const down = listCharacters().find((c) => !c.state?.dead && (c.state?.health ?? 1) === 0);
+  if (down && ["opening", "road", "wrap", "encounter", "crisis"].includes(beat.id)) {
+    // Dying: the death rolls are on the sheet. Stabilized: time lets ${down.name} rally alone.
+    const dyingNow = !down.state?.stabilized && !isDronePilot(down);
+    choices = [dyingNow ? { label: `See to ${down.name}`, href: `#/sheet/${down.id}`, primary: true }
+      : { label: `Let time pass while ${down.name} comes round`, href: "#/time", primary: true },
+      ...choices.map((c) => ({ ...c, primary: false }))];
+    return { choices, rolledNow };
+  }
   if (!fought && rolled && choices.some((c) => c.primary && c.href === "#/dice") && choices.some((c) => c.act)) {
     const next = choices.find((c) => c.act === beat.after)
       || choices.find((c) => c.act && c.act !== "resolve" && c.act !== "leave") || choices.find((c) => c.act);

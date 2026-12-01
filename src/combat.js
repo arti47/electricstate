@@ -36,7 +36,7 @@ export const getCombat = () => getJourney()?.combat || null;
 const combat = getCombat;
 const writeCombat = (c) => { const j = getJourney() || {}; saveJourney({ ...j, combat: c }); };
 
-export function startCombat(side = "attackers") {
+export function startCombat(side = "travelers") {
   const combatants = listCharacters().map((c) => ({
     id: c.id, kind: "traveler", name: c.name || "Unnamed", side: "travelers",
     gender: c.gender, zone: 1, acted: false, realm: "real"
@@ -47,8 +47,11 @@ export function startCombat(side = "attackers") {
 
 export function endCombat() {
   // When the fight ended, so the story that sent you here knows it is over and moves on.
+  // And how: won if nobody on the other side is left standing, lost otherwise.
   const j = getJourney() || {};
-  saveJourney({ ...j, combat: null, fightEndedAt: Date.now() });
+  const foes = (j.combat?.combatants || []).filter((x) => x.side !== "travelers");
+  const fightWon = !foes.some((x) => (x.health ?? 1) > 0);
+  saveJourney({ ...j, combat: null, fightEndedAt: Date.now(), fightWon });
 }
 
 /** This combatant has taken a turn this round. */
@@ -241,7 +244,18 @@ function build(rerender) {
     wrap.append(el("div", { class: "card has-band" }, sceneBand("crisis"),
       el("p", { class: "faint" }, "Zones, not grids. The side that starts the fight acts first — if that is unclear, roll a die and add the best Wits on each side."),
       el("div", { class: "btn-row" },
-        el("button", { class: "btn btn-primary", onclick: () => { startCombat(); rerender(); } }, "Start combat"),
+        // The side that starts the fight acts first (transcript :4876): ask which, rather than guess.
+        el("button", { class: "btn btn-primary", onclick: async () => {
+          const side = await modal({
+            title: "Who started it?",
+            body: el("p", { class: "faint" }, "The side that starts the fight acts first. Not sure? Cancel and roll initiative."),
+            actions: [{ label: "The Travelers", value: "travelers", class: "btn-primary" },
+              { label: "The other side", value: "enemies" }, { label: "Cancel", value: null }]
+          });
+          if (!side) return;
+          startCombat(side);
+          rerender();
+        } }, "Start combat"),
         el("button", {
           class: "btn", onclick: async () => {
             const r = rollInitiative();
@@ -506,7 +520,10 @@ async function enemyAttack(combatant, c, rerender) {
   let defence = 0, defDice = null;
   const canReact = (victim.state?.health ?? 1) > 0 && !(victimFighter?.realm === "neuroscape" && victim.state?.wearingCaster);
   const reactLabel = close ? "Fight back" : "Dodge";
-  const choice = canReact ? await modal({
+  // Already reacting this round: the reaction covers every attack until that next turn, so
+  // it applies again at once, with no further turn spent and nothing to ask.
+  const covered = canReact && victimFighter?.forfeit === "reacted";
+  const choice = covered ? "react" : canReact ? await modal({
     title: `${hits} ${hits === 1 ? "hit" : "hits"} on ${victim.name}`,
     body: el("div", {},
       el("p", { class: "mono faint" }, dice.join(" ")),
@@ -519,7 +536,7 @@ async function enemyAttack(combatant, c, rerender) {
   if (choice === "react") {
     defDice = rollDice(Math.max(1, defencePool(victimFighter, close ? "close" : "ranged")));
     defence = countSixes(defDice);
-    forfeitNextTurn(victim.id, "reacted");
+    if (!covered) forfeitNextTurn(victim.id, "reacted");
   }
   const net = hits - defence;
   logRoll({ label: `${combatant.name} attacks`, dice, outcome: net > 0 ? `Hits ${victim.name}` : `${victim.name} ${close ? "fights it off" : "dodges"}` });

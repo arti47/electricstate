@@ -36,6 +36,7 @@ function botReadings(node, name, ch, { health, hMax, hope, pMax, bliss, perm, lo
     botBliss: bliss, botPerm: perm, botTracksbliss: tracksBliss(ch) ? "1" : "0", botLost: lost ? "1" : "0",
     botDrone: isDronePilot(ch) ? "1" : "0", botTalents: (ch.talents || []).join(" "),
     botConditions: (ch.conditions || []).map((c) => c.kind || c.id).join(" "),
+    botSick: (ch.conditions || []).some((c) => c.kind === "disease" || (c.effects || []).some((e) => e.rule === "disease")) ? "1" : "0",
     botNohopetension: (ch.conditions || []).some((c) => (c.effects || []).some((e) => e.rule === "noHopeFromTension")) ? "1" : "0",
     botHungry: ch.state?.flags?.hungry ? "1" : "0", botCold: ch.state?.flags?.cold ? "1" : "0",
     botAwake: ch.state?.flags?.shiftsAwake || 0, botSleepless: ch.state?.flags?.sleepDeprived ? "1" : "0", botDead: ch.state?.dead ? "1" : "0",
@@ -294,10 +295,12 @@ function build(ch, rerender) {
   // The things you reach for mid-scene. Rally and the death roll appear only when they apply.
   // While a fight is running the sheet is a detour from it: the way back is the lit button.
   const fighting = getJourney()?.combat?.active;
+  const dying = (ch.state?.health ?? 1) === 0 && !ch.state?.dead && !ch.state?.stabilized && !isDronePilot(ch);
   if (fighting) wrap.append(el("a", { class: "btn btn-primary btn-block", href: "#/combat", style: "margin-bottom:8px" }, "Back to the fight"));
   wrap.append(el("div", { class: "btn-grid" },
     // Rolling opens the dice tray over the sheet, already holding this Traveler's pool.
-    el("button", { class: "btn" + (fighting ? "" : " btn-primary"), onclick: async () => {
+    // Dying, the death roll is the thing to press — not an attribute roll the rules forbid.
+    el("button", { class: "btn" + (fighting || dying ? "" : " btn-primary"), onclick: async () => {
       const [{ rollFor }, { openTray }] = await Promise.all([import("./roller.js"), import("./router.js")]);
       rollFor(ch.id); openTray();
     } }, "Roll dice"),
@@ -409,7 +412,7 @@ function statusNotes(ch, hMax, pMax, rerender) {
       el("strong", {}, title), el("p", { class: "faint" }, text), ruleLink(ruleId),
       action === "death"
         ? el("button", {
-            class: "btn btn-danger btn-block", style: "margin-top:8px",
+            class: "btn btn-danger btn-primary btn-block", style: "margin-top:8px",
             onclick: async () => {
               const { deathRollDialog } = await import("./roller.js");
               await deathRollDialog(ch);

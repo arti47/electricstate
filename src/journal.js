@@ -9,9 +9,9 @@
 // Nothing here changes a rule. The deck question is the book's Tilt with a house yes/no
 // reading on top; the meaning words are the house Goal/Threat seed tables; the readings are
 // the book's own Chapter 8 NPC and conversation tables.
-import { pick, d6, fromD100, shuffle } from "./core.js";
+import { pick, d6, fromD100, shuffle, onReset } from "./core.js";
 import { Settings } from "./settings.js";
-import { getJournal, addJournal, onRoll, getMemory, touchMemory, getMilestones, markMilestone,
+import { getJournal, addJournal, onRoll, onCharacterSaved, getMemory, touchMemory, getMilestones, markMilestone,
          getJourney, listCharacters, getSeen, setSeen } from "./store.js";
 import { listStops, activeStop } from "./stops.js";
 import { GOAL_SEEDS, THREAT_SEEDS } from "../data-names.js";
@@ -25,8 +25,27 @@ export const journalMode = () => {
 };
 
 // Every roll a Traveler makes writes itself in, waiting for you to say what it looked like.
+// Health, Hope and Bliss changes are written the moment they happen, so the diary reads in
+// the order things happened (a hit, then the death rolls) rather than when Play next looks.
+let pendingMoved = {};
+onReset(() => { pendingMoved = {}; });
+onCharacterSaved(() => {
+  const m = syncConsequences();
+  for (const [k, v] of Object.entries(m)) pendingMoved[k] = v;
+});
+
 onRoll((r) => {
+  // The fight's other side has no Traveler behind it, but what it does belongs in the story.
+  if (journalMode() && !r.byId && getJourney() && /attacks|Damage/.test(r.label || "")) {
+    addJournal({ kind: "consequence", text: `${r.label}: ${r.outcome || ""}`.trim() });
+    return;
+  }
   if (!journalMode() || !r.byId || !getJourney()) return;
+  // Damage dealt with no armor rolled has no dice, but the hit is still part of the story.
+  if (r.label === "Damage" && !(r.dice || []).length) {
+    addJournal({ kind: "consequence", text: `${(r.by || "").split(" ")[0]}: damage ${r.outcome || ""}`.trim() });
+    return;
+  }
   const dice = (r.dice || []).filter((v) => v >= 1 && v <= 6);
   if (!dice.length) return;
   addJournal({ kind: "roll", rollId: r.id, by: r.by, byId: r.byId, label: r.label || "Roll", dice, outcome: r.outcome || "" });
@@ -122,8 +141,8 @@ export function syncChapters() {
   const stops = listStops();
   for (const ch of getJournal().filter((e) => e.kind === "chapter")) {
     const st = stops.find((x) => x.id === ch.stopId);
-    if (st?.resolved && !getJournal().some((e) => e.kind === "chapter-end" && e.stopId === st.id)) {
-      addJournal({ kind: "chapter-end", stopId: st.id, n: ch.n, text: `${st.name || "The Stop"} is behind you.` });
+    if ((st?.resolved || st?.left) && !getJournal().some((e) => e.kind === "chapter-end" && e.stopId === st.id)) {
+      addJournal({ kind: "chapter-end", stopId: st.id, n: ch.n, text: st.left ? `${st.name || "The Stop"} is behind you, unresolved.` : `${st.name || "The Stop"} is behind you.` });
     }
   }
 }
@@ -164,13 +183,17 @@ export function syncConsequences() {
   const lines = [];
   const moved = {};
   for (const c of listCharacters()) {
-    const now = { h: c.state?.health ?? maxHealth(c), p: c.state?.hope ?? maxHope(c), b: tracksBliss(c) ? (c.state?.bliss ?? 0) : 0 };
+    const now = { h: c.state?.health ?? maxHealth(c), p: c.state?.hope ?? maxHope(c), b: tracksBliss(c) ? (c.state?.bliss ?? 0) : 0,
+      c: (c.conditions || []).map((x) => x.name).filter(Boolean) };
     const was = seen[c.id];
     if (was) {
       const parts = [];
       for (const [k, label] of [["h", "Health"], ["p", "Hope"], ["b", "Bliss"]]) {
         if (was[k] !== now[k]) { parts.push(`${label} ${was[k]} → ${now[k]}`); (moved[c.id] ||= []).push(k); }
       }
+      // Injuries and traumas taken are part of the story too.
+      const gained = now.c.filter((n) => !(was.c || []).includes(n));
+      if (gained.length) parts.push(`now carries ${gained.join(", ")}`);
       if (parts.length) lines.push(`${(c.name || "Unnamed").split(" ")[0]}: ${parts.join(", ")}`);
     }
     next[c.id] = now;
@@ -183,7 +206,10 @@ export function syncConsequences() {
   }
   if (JSON.stringify(next) !== JSON.stringify(seen)) setSeen(next);
   if (lines.length) addJournal({ kind: "consequence", text: lines.join(" · ") });
-  return moved;
+  // What moved since Play last looked, including changes written as they happened.
+  const all = { ...pendingMoved, ...moved };
+  pendingMoved = {};
+  return all;
 }
 
 // ---------------------------------------------------------------- sessions

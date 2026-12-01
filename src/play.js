@@ -72,8 +72,9 @@ export function whatNow({ chars = [], journey = null, stop = null, stops = [], c
   // The road has run out: as many Stops played as the Journey was planned for. Ending it
   // is a choice the table makes, but nobody can make it if nothing ever says so.
   const planned = JOURNEY_LENGTH.find((l) => l.id === journey.length)?.stops[0] || 0;
-  const played = stops.filter((st) => st.resolved).length;
-  const between = !stop || stop.resolved;
+  // A Stop ends resolved or driven out of; either way it is behind the group.
+  const played = stops.filter((st) => st.resolved || st.left).length;
+  const between = !stop || stop.resolved || stop.left;
   if (!combat?.active && planned && played >= planned && between) {
     return step("journey-end", "close", "The road has run out",
       `${played} Stop${played === 1 ? "" : "s"} played — as many as this Journey was planned for. End it with an epilogue for each Traveler, or keep driving if the story is not done.`,

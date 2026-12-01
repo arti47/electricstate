@@ -49,15 +49,18 @@ const JOURNEYS = [
   },
   {
     name: "start a fight",
-    budget: 2,
-    taps: ['#screen .lamp[href="#/combat"]', '#screen button:has-text("Start combat")'],
+    // Start combat asks who started it: the side that starts acts first (one more tap).
+    budget: 3,
+    taps: ['#screen .lamp[href="#/combat"]', '#screen button:has-text("Start combat")',
+           '.modal [data-bot-label="The Travelers"]'],
     arrive: async (page) => /Round 1/.test(await page.textContent("#screen"))
   },
   {
     name: "put a Threat in front of the party",
-    budget: 3,
+    budget: 4,
     taps: ['#screen .lamp[href="#/combat"]',
-           '#screen button:has-text("Start combat")', '#screen button:has-text("Add threat")'],
+           '#screen button:has-text("Start combat")', '.modal [data-bot-label="The Travelers"]',
+           '#screen button:has-text("Add threat")'],
     arrive: async (page) => !!(await page.$(".modal"))
   },
   {

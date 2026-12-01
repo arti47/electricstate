@@ -490,8 +490,8 @@ function campaignCard() {
     // Each Journey as a cover: its road so far, then its name and who is on it.
     const stops = c.journey?.stops || [];
     card.append(el("div", { class: "journey-cover" + (isActive ? " is-active" : "") },
-      c.journey ? routeStrip({ planned: 0, played: stops.filter((x) => x.resolved).length,
-        current: stops.some((x) => !x.resolved) }) : null,
+      c.journey ? routeStrip({ planned: 0, played: stops.filter((x) => x.resolved || x.left).length,
+        current: stops.some((x) => !x.resolved && !x.left) }) : null,
       el("div", { class: "card-row" },
         el("span", {}, el("strong", {}, c.name), isActive ? el("span", { class: "faint" }, " · in play") : null,
           el("div", { class: "faint" }, `${chars} Traveler${chars === 1 ? "" : "s"}${c.journey?.destination ? ` · ${c.journey.destination}` : ""}`)),

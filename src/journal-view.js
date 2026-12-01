@@ -256,7 +256,7 @@ async function askDialog(rerender) {
       // A yes/no to your question is not "good or bad for the Travelers": the card's colour
       // answers, its rank says how firmly. House reading, said so.
       el("p", { class: "faint" }, "Red is yes, black is no; the higher the card, the firmer the answer. A house reading of the book's Tilt.")),
-    actions: [{ label: "Good", value: true, class: "btn-primary" }]
+    actions: [{ label: "Got it", value: true, class: "btn-primary" }]
   });
   rerender();
 }

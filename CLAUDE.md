@@ -676,7 +676,7 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     in the ⓘ.
   - **Time:** a big clock, four chips (Rested / Slept / Ate / Drove), a fold for Nurse / Cold /
     Extreme cold / Neurocast today. The per-option blurbs live in the ⓘ.
-  - Tests follow the hub: `probe-flow` starts on the dashboard (fight 3→2 taps, Threat 4→3,
+  - Tests follow the hub: `probe-flow` starts on the dashboard (fight 3→2 taps, Threat 4→3 — since "Who started it?", 3 and 4,
     log 2→1); the browser smoke checks the lamps, the R badge, the header back/title, and picks
     the theme in Settings.
 - **Seventeenth pass — the rest of the car.**
@@ -825,3 +825,30 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
   - Roll the rest only hands out road vehicles; narration uses labels for table entries;
     plurals ("1 die", "1 Stop", "One of the Threats is").
   - Bots: `setOut()` walks Play's setup ladder (carrying on alone in solo) until a story beat.
+- **AI playtest 2 — every new finding fixed.**
+  - **A Stop you drive out of is over:** `stops.leaveStop(id)` sets `left: true` and clears the
+    active Stop; `left` counts as played everywhere `resolved` does (Journey length, road map,
+    route strip, chapter-end "unresolved"). It used to come back every session with a new place.
+  - **No empty debrief:** the debrief needs a session log entry, a roll since
+    `journey.lastDebriefAt`, or a journal line this session; otherwise "Nothing to debrief yet".
+  - **Rules:** `derived.isSick(ch)` (a disease, or an injury carrying a `disease` effect such as
+    Infected wound) blocks healing. Rallying alone (1 Health at 0) happens at any boundary, not
+    only a Stretch, is that boundary's recovery, and is blocked by disease, hunger or cold
+    (transcript :5449). In a fight, one death roll per round (`state.death.round`). A reaction
+    covers every attack until the reactor's next turn — a later attack that round is opposed
+    automatically, no further turn spent. **Start combat** asks who started it (:4876); the
+    default side is `travelers` (it was the meaningless `attackers`).
+  - **Play:** a fight ended with a foe standing sets `journey.fightWon = false`, so the crisis
+    lights *We drive out and leave it*; anyone at 0 Health comes first — *See to X* (dying, the
+    sheet, where *Roll for death* is now lit) or *Let time pass while X comes round*. A sight on
+    the road says *Stop here*; a person says *Stop and deal with it*.
+  - **Journal and record:** consequences are written the moment a character is saved
+    (`store.onCharacterSaved`), so a hit reads before its death rolls; Threat attacks, damage
+    with no armor dice, new injuries and every time boundary are written too; the chapter
+    heading precedes the arrival line. The debrief shows the whole session, scrolling.
+  - **Dice:** a miss offers no Apply damage; the push note counts 1s already on the table; the
+    weapon is remembered per Traveler (`lastWeapon`); carried weapons match by whole word
+    ("Combat knife" → Knife); away from a fight with no weapon the weapon card sits in the
+    fold; *Back to the fight* closes the tray when already on the tracker.
+  - A lone Traveler re-rolls Traveler events 4–6 within 1–3 (`solo.travelerEvent()`, house
+    ruling — those need a second Traveler). Journey and Tension *Done* go to Play. Plurals.

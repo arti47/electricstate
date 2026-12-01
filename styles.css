@@ -36,6 +36,7 @@
   --on-accent: #ffffff;
   --accent-soft: rgba(135, 71, 26, .12);
   --danger: #a12f1c;          /* rust — damage, death, loss */
+  --on-danger: #ffffff;
   --danger-soft: rgba(161, 47, 28, .10);
   --warn: #6a4f0c;
   --neuro: #22626c;           /* cold teal — anything touching the network */
@@ -86,6 +87,7 @@
     --on-accent: #17120c;
     --accent-soft: rgba(217, 150, 84, .14);
     --danger: #ea7a64;
+    --on-danger: #1a0906;
     --danger-soft: rgba(234, 122, 100, .12);
     --warn: #dcb557;
     --neuro: #6fc3ce;
@@ -121,6 +123,7 @@
   --on-accent: #17120c;
   --accent-soft: rgba(217, 150, 84, .14);
   --danger: #ea7a64;
+  --on-danger: #1a0906;
   --danger-soft: rgba(234, 122, 100, .12);
   --warn: #dcb557;
   --neuro: #6fc3ce;
@@ -2041,7 +2044,7 @@ a.party-row.has-face > :first-child { grid-row: 1 / span 6; border-radius: 50%; 
   --ink: #ebe5d9; --ink-dim: #b9b2a6; --ink-faint: #9b958b;
   --line: #2c333b; --line-soft: #222830; --line-strong: #414a54;
   --accent: #d99654; --accent-hi: #ebae6f; --on-accent: #17120c; --accent-soft: rgba(217, 150, 84, .14);
-  --danger: #ea7a64; --danger-soft: rgba(234, 122, 100, .12); --neuro: #6fc3ce; --neuro-glow: rgba(111, 195, 206, .35);
+  --danger: #ea7a64; --on-danger: #1a0906; --danger-soft: rgba(234, 122, 100, .12); --neuro: #6fc3ce; --neuro-glow: rgba(111, 195, 206, .35);
   --ok: #96bb85; --bone: #e9e2d4; --bone-ink: #15181b;
   --dash: #15181c; --dash-hi: #1d2126;
   color: var(--ink);
@@ -3002,3 +3005,8 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
 
 /* Group play: whose move it is, under the beat. */
 .beat-turn { margin: 4px 0 0; font: 600 .82rem/1.2 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+
+/* A danger action that is also the thing to press now (the death roll while dying). */
+.btn.btn-danger.btn-primary { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+
+.debrief-record { max-height: 52vh; overflow-y: auto; }

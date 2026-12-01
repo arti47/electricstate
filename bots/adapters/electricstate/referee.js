@@ -90,10 +90,17 @@ function damage(before, after, amount) {
   return num(after.health) === want ? [] : bad(`${before.name}: Health ${before.health} − ${amount} damage should be ${want}; the sheet shows ${after.health}`);
 }
 
-/** A Shift of rest heals 1 Health; not a drone's Hull, not at 0, not while sick, starving or cold. */
+/**
+ * A Shift of rest heals 1 Health; not a drone's Hull, not while sick, starving or cold.
+ * Someone at 0 rallies alone to 1 after a Stretch unless recovery is blocked, and a Shift
+ * holds Stretches (:5449).
+ */
 function rest(before, after) {
   const h0 = num(before.health), max = num(before.healthmax);
-  const blocked = before.drone === "1" || h0 === 0 || has(before.conditions, "disease") || before.hungry === "1" || before.cold === "1";
+  const noRecovery = has(before.conditions, "disease") || before.sick === "1" || before.hungry === "1" || before.cold === "1";
+  if (h0 === 0 && before.drone !== "1" && before.dead !== "1" && !noRecovery)
+    return num(after.health) === 1 ? [] : bad(`${before.name}: at 0 Health a Shift should rally ${before.name} alone to 1; the sheet shows ${after.health}`);
+  const blocked = before.drone === "1" || h0 === 0 || has(before.conditions, "disease") || before.sick === "1" || before.hungry === "1" || before.cold === "1";
   const want = blocked ? h0 : Math.min(max, h0 + 1);
   return num(after.health) === want ? [] : bad(`${before.name}: a rested Shift took Health ${h0} → ${after.health}; the rules give ${want}`,
     blocked ? "no natural healing applies" : "1 Health per Shift of rest");

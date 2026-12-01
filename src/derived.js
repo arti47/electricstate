@@ -16,6 +16,13 @@ export function maxHope(ch) {
   return base + bonus;
 }
 
+/**
+ * Sick: a disease caught from a hazard, or an injury that carries one (an infected wound).
+ * Either stops natural healing (p.86, RECOVERY).
+ */
+export const isSick = (ch) => (ch.conditions || []).some((c) =>
+  c.kind === "disease" || (c.effects || []).some((e) => e.rule === "disease"));
+
 /** The Drone Pilot takes damage as a drone and never tracks Bliss (p.70). */
 export const isDronePilot = (ch) => ch.archetype === DRONE_PILOT_RULES.archetype;
 /** "hull" for a Drone Pilot: no death rolls, no flesh injuries — disconnection and repair. */

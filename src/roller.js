@@ -156,6 +156,7 @@ function applyRollCosts(ch, { hopeLost = 0, gearDamage = 0, gearRef = null, blis
 // ==================================================================== UI: dice
 
 let pending = null;   // the roll currently on the table
+let lastWeapon = {};  // the weapon each Traveler last held in the dice, by Traveler id
 
 export function diceScreen() {
   const host = el("div");
@@ -246,7 +247,10 @@ function build(rerender) {
     if (pending.targetId && !targets.some((t) => t.id === pending.targetId)) pending.targetId = null;
     wrap.append(el("div", { class: "card-row", style: "margin-bottom:var(--gap)" },
       el("span", { class: "faint" }, `Round ${combat.round} — a fight is running`),
-      el("a", { class: "btn", href: "#/combat" }, "Back to combat")));
+      // Already on the tracker, the link would go nowhere: close the tray instead.
+      location.hash.startsWith("#/combat")
+        ? el("button", { class: "btn", onclick: async () => { const { closeTray } = await import("./router.js"); closeTray(); } }, "Back to the fight")
+        : el("a", { class: "btn", href: "#/combat" }, "Back to combat")));
     wrap.append(el("div", { class: "field" }, el("label", {}, "Target"),
       el("select", { onchange: (e) => { pending.targetId = e.target.value || null; rerender(); } },
         el("option", { value: "" }, "No target"),
@@ -260,8 +264,11 @@ function build(rerender) {
   const weapons = WEAPONS.filter((w) => !w.explosive);
   // What this Traveler carries comes first; the rest of the book's list is there for a
   // weapon picked up on the spot.
-  const carriedNames = new Set((ch.inventory?.items || []).map((i) => String(i.name || "").toLowerCase()));
-  const carried = weapons.filter((w) => carriedNames.has(w.name.toLowerCase()));
+  // By whole word, so "Combat knife" on the sheet is the book's Knife.
+  const carriedNames = (ch.inventory?.items || []).map((i) => String(i.name || "").toLowerCase());
+  const holds = (w) => carriedNames.some((n) => n === w.name.toLowerCase()
+    || new RegExp(`\\b${w.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(n));
+  const carried = weapons.filter(holds);
   const weaponOption = (w) => el("option", { value: w.id, selected: pending.weaponId === w.id }, w.name);
   const weaponSelect = el("select", { "aria-label": "Weapon",
     onchange: (e) => { pending.weaponId = e.target.value || null; pending.result = null; rerender(); } },
@@ -314,12 +321,16 @@ function build(rerender) {
     }
     if (chosen.special === "stun") weaponCard.append(el("p", { class: "faint" }, "No damage: the target rolls Strength at −2 dice or loses the next turn."));
   }
-  wrap.append(weaponCard);
+  // Away from a fight with no weapon picked (talking, sneaking, fixing), the weapon card
+  // waits in the fold below instead of listing nineteen weapons over a social roll.
+  const weaponInFold = !combat?.active && !pending.weaponId;
+  if (!weaponInFold) wrap.append(weaponCard);
 
   // Everything else that can change a pool, folded: most rolls need none of it. It opens
   // by itself when something in it is already in play.
   const more = el("details", { class: "dice-more", ontoggle: (e) => { pending.moreOpen = e.target.open; } },
     el("summary", { "data-bot": "dice-more" }, "Gear, helpers, modifiers…"));
+  if (weaponInFold) more.append(weaponCard);
   more.open = !!(pending.moreOpen || pending.gear || pending.helpers || pending.modifier || pending.opposedId
     || pending.driving || pending.gearItem != null);
 
@@ -596,6 +607,12 @@ function resultCard(ch, pool, legality, rerender) {
         onclick: () => doPush(ch, pool, rerender)
       }, legality.must ? `Push (${diceWord(rerollable)} — a trauma compels you)` : `Push ${diceWord(rerollable)}`));
       card.append(el("p", { class: "faint" }, "Each 1 on a base die costs a point of Hope; each 1 on a gear die degrades the gear."));
+      // The 1s already showing stay on the table through the push: say what they will cost.
+      const baseOnes = r.base.filter((d) => d === 1).length, gearOnes = r.gear.filter((d) => d === 1).length;
+      if (baseOnes || gearOnes) card.append(el("p", { class: "faint", style: "color:var(--danger)" },
+        [baseOnes ? `the ${baseOnes === 1 ? "1" : `${baseOnes} 1s`} already on base dice will cost ${baseOnes} Hope` : null,
+         gearOnes ? `the ${gearOnes === 1 ? "1" : `${gearOnes} 1s`} on gear dice will wear the gear by ${gearOnes}` : null]
+          .filter(Boolean).join("; ").replace(/^t/, "T") + " — whatever the re-roll shows."));
     }
   } else {
     const bits = [];
@@ -641,7 +658,8 @@ function resultCard(ch, pool, legality, rerender) {
   } else {
     actions.append(el("button", { class: "btn", onclick: () => opposedDialog(ch, total, rerender) }, "The target fights back"));
   }
-  if (weapon?.special !== "stun") {
+  // A miss deals nothing: no damage to apply.
+  if (weapon?.special !== "stun" && total > 0) {
     // A hit on someone in the fight: applying it is the next thing to do, so it is lit.
     const hit = total > 0 && pending.targetId;
     actions.append(r.applied
@@ -1055,7 +1073,18 @@ export async function deathRollDialog(ch) {
   const nineLives = (ch.talents || []).includes("nineLives");
   const diceCount = nineLives ? 6 : DEATH.rollDice;
 
+  // In a fight a turn is a round: one death roll per round, made on this Traveler's turn.
+  const fightRound = () => (getCombat()?.active ? getCombat().round : null);
   while (true) {
+    const round = fightRound();
+    if (round != null && state.round === round) {
+      await modal({
+        title: "Death roll",
+        body: el("p", {}, `${ch.name} has made this round's death roll. The next one comes on ${poss(ch)} next turn, in round ${round + 1}.`),
+        actions: [{ label: "Understood", value: true, class: "btn-primary" }]
+      });
+      break;
+    }
     const body = el("div", {},
       el("p", { class: "faint" }, `Roll ${diceCount} dice each turn. This roll can never be pushed. Three 6s in total stabilizes you; three rolls without a 6 kills you.`),
       el("div", { class: "card-row" },
@@ -1083,11 +1112,11 @@ export async function deathRollDialog(ch) {
       dice = rollDice(diceCount);
     }
 
-    state = deathRollStep(state, dice);
+    state = { ...deathRollStep(state, dice), round };
     const next = structuredClone(getCharacter(ch.id) || ch);
-    next.state.death = { successes: state.successes, failures: state.failures };
+    next.state.death = { successes: state.successes, failures: state.failures, round };
 
-    logRoll({ by: ch.name, label: "Death roll", dice, outcome: `${countSixes(dice)} success · ${state.successes}/3 up, ${state.failures}/3 down` });
+    logRoll({ by: ch.name, label: "Death roll", dice, outcome: `${countSixes(dice)} ${countSixes(dice) === 1 ? "success" : "successes"} · ${state.successes}/3 toward stable, ${state.failures}/3 failed` });
 
     if (state.outcome === "stabilized") {
       next.state.death = null;
@@ -1311,7 +1340,10 @@ export async function repairDroneBody(ch, onDone) {
 /** The sheet's Roll button: the tray opens with this Traveler's pool already on it. */
 export function rollFor(id) {
   if (pending?.charId === id) return;
-  pending = { charId: id, attr: "strength", gear: 0, modifier: 0, talents: [], opposedId: null, result: null, weaponId: null };
+  if (pending?.charId) lastWeapon[pending.charId] = pending.weaponId || null;
+  // Whoever rolls next keeps the weapon they last held: switching Travelers mid-fight
+  // used to put everyone back to "No weapon".
+  pending = { charId: id, attr: "strength", gear: 0, modifier: 0, talents: [], opposedId: null, result: null, weaponId: lastWeapon[id] || null };
 }
 
 /** Tapping an attribute on the sheet: that Traveler's pool, built on that attribute. */
@@ -1362,4 +1394,4 @@ export function attackWith(charId, targetId) {
 /** A tray opened for a new roll starts with an empty table, not the last result. */
 export function clearResult() { if (pending) pending.result = null; }
 
-onReset(() => { pending = null; });
+onReset(() => { pending = null; lastWeapon = {}; });

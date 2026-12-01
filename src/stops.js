@@ -86,6 +86,19 @@ export function attachThreat(id, threat) {
   return saveStop({ ...stop, threat });
 }
 
+/**
+ * Driving out with the Blocker still standing: the Stop is over for the group (it counts as
+ * played, and is no longer the one you are at), but it stays unresolved in the record.
+ */
+export function leaveStop(id) {
+  const stop = listStops().find((s) => s.id === id);
+  if (!stop) return null;
+  const left = saveStop({ ...stop, left: true });
+  const j = getJourney() || {};
+  if (j.activeStopId === id) setActiveStop(null);
+  return left;
+}
+
 export function resolveStop(id) {
   const stop = listStops().find((s) => s.id === id);
   if (!stop) return null;

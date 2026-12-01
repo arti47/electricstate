@@ -481,7 +481,7 @@ function build(rerender) {
         if (go === "tension") location.hash = "#/tension";
       }),
       act("Traveler event", async () => {
-        const ev = TRAVELER_EVENTS[d6() - 1];
+        const ev = travelerEvent();
         logEvent("Traveler event", ev.event); rerender();
         await modal({ title: "Traveler event", body: el("p", {}, ev.event), actions: [{ label: "Good", value: true, class: "btn-primary" }] });
       })),
@@ -647,7 +647,7 @@ export async function drawForStory({ autoShuffle = false } = {}) {
   let extra = null;
 
   if (event?.id === "conversation") extra = `Subject: ${CONVERSATION_SUBJECTS[d6() - 1]}`;
-  if (event?.id === "travelerEvent") extra = TRAVELER_EVENTS[d6() - 1].event;
+  if (event?.id === "travelerEvent") extra = travelerEvent().event;
   // Both routes into a Countdown share one counter, so a card and a button cannot desync it.
   if (event?.id === "stopCountdown") extra = (await nextStopCountdown()).text;
   if (event?.id === "personalThreat") {
@@ -670,6 +670,16 @@ export async function drawForStory({ autoShuffle = false } = {}) {
  * yes/no on top is a house reading of that Tilt, not a rule of the book: red says yes,
  * black says no, and the rank says how firmly.
  */
+/**
+ * One Traveler event off the book's D6. Results 4–6 need a second Traveler (Tension between
+ * two of them, the others going looking); a lone Traveler re-rolls them within 1–3.
+ * House ruling for one-Traveler play — the book's table is written for a group.
+ */
+export function travelerEvent() {
+  const alone = listCharacters().filter((c) => !c.state?.dead).length < 2;
+  return TRAVELER_EVENTS[(alone ? Math.ceil(d6() / 2) : d6()) - 1];
+}
+
 export function askTheDeck(question) {
   let s = state();
   if (!s.deck.length) { write({ deck: freshDeck() }); s = state(); }

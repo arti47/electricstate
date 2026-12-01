@@ -155,11 +155,16 @@ function persist() {
 export const listCharacters = () => Object.values(current().characters);
 export const getCharacter = (id) => current().characters[id] || null;
 
+const saveListeners = [];
+/** Called after every character save — the journal writes consequences as they happen. */
+export const onCharacterSaved = (fn) => { saveListeners.push(fn); };
+
 export function saveCharacter(ch) {
   const c = current();
   const id = ch.id || uid();
   c.characters[id] = normalize({ ...ch, id, updatedAt: Date.now() });
   persist();
+  for (const fn of saveListeners) { try { fn(c.characters[id]); } catch { /* a listener never breaks a save */ } }
   return c.characters[id];
 }
 
