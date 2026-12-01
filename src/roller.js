@@ -17,6 +17,9 @@ import { successSeal, failureStatic, poolPreview } from "./graphics.js";
 import { refer, obj, poss, Subj } from "./pronouns.js";
 import { getCombat, findCombatant, defencePool, damageCombatant, forfeitNextTurn, markActed, bestiaryEntry } from "./combat.js";
 
+/** "1 die", "3 dice". */
+const diceWord = (n) => (n === 1 ? "1 die" : `${n} dice`);
+
 // ============================================================ pure resolution
 
 /** Roll a pool. Base dice and gear dice stay separate — their 1s cost different things. */
@@ -255,19 +258,35 @@ function build(rerender) {
 
   // weapon: sets the gear dice, the range penalty and the base damage in one place
   const weapons = WEAPONS.filter((w) => !w.explosive);
+  // What this Traveler carries comes first; the rest of the book's list is there for a
+  // weapon picked up on the spot.
+  const carriedNames = new Set((ch.inventory?.items || []).map((i) => String(i.name || "").toLowerCase()));
+  const carried = weapons.filter((w) => carriedNames.has(w.name.toLowerCase()));
+  const weaponOption = (w) => el("option", { value: w.id, selected: pending.weaponId === w.id }, w.name);
   const weaponSelect = el("select", { "aria-label": "Weapon",
     onchange: (e) => { pending.weaponId = e.target.value || null; pending.result = null; rerender(); } },
     el("option", { value: "" }, "No weapon"),
-    ...weapons.map((w) => el("option", { value: w.id, selected: pending.weaponId === w.id }, w.name)));
+    ...(carried.length ? [el("optgroup", { label: "Carried" }, ...carried.map(weaponOption)),
+      el("optgroup", { label: "Other weapons" }, ...weapons.filter((w) => !carried.includes(w)).map(weaponOption))]
+      : weapons.map(weaponOption)));
   const rangeSelect = el("select", { "aria-label": "Range",
     onchange: (e) => { pending.range = e.target.value; pending.result = null; rerender(); } },
     ...RANGES.map((r) => el("option", { value: r.id, selected: (pending.range || "engaged") === r.id }, r.label)));
 
   const chosen = pending.weaponId ? findWeapon(pending.weaponId) : null;
+  // In a fight the zones say how far the target is: range follows them, not a guess.
+  const zoneTarget = combat?.active && pending.targetId ? combat.combatants.find((x) => x.id === pending.targetId) : null;
+  const zoneMe = combat?.active ? combat.combatants.find((x) => x.id === ch.id) : null;
+  if (zoneTarget && zoneMe) {
+    const d = Math.abs((zoneTarget.zone || 0) - (zoneMe.zone || 0));
+    pending.range = d === 0 ? "engaged" : d === 1 ? "medium" : d <= 4 ? "long" : "extreme";
+  }
   const rangeMod = chosen ? rangePenalty(chosen, pending.range || "engaged") : 0;
   const weaponCard = el("div", { class: "card" }, el("h3", {}, "Weapon"),
     el("div", { class: "field" }, weaponSelect),
-    chosen ? el("div", { class: "field" }, el("label", {}, "Range to the target"), rangeSelect) : null);
+    chosen ? (zoneTarget && zoneMe
+      ? el("p", { class: "faint" }, `Range to the target: ${RANGES.find((r) => r.id === pending.range)?.label || pending.range}, from the zones.`)
+      : el("div", { class: "field" }, el("label", {}, "Range to the target"), rangeSelect)) : null);
 
   if (chosen) {
     weaponCard.append(el("p", { class: "faint" },
@@ -417,7 +436,9 @@ function build(rerender) {
         el("small", {}, `${pool.base} base · ${pool.gear} gear`)),
       // The same pool gets rolled three times running in a fight — say so, so the button
       // reads as a repeat rather than as something that might have kept the old result.
-      el("button", { class: "btn btn-primary", "data-bot": "roll-go", onclick: () => doRoll(ch, pool, rerender, false) },
+      // Once the dice are down, the next thing is to read them (push, apply, or a new roll) —
+      // not to roll the same pool again, so Roll again is not the lit button.
+      el("button", { class: "btn" + (pending.result ? "" : " btn-primary"), "data-bot": "roll-go", onclick: () => doRoll(ch, pool, rerender, false) },
         pending.result ? "Roll again" : "Roll"),
       Settings.manualDice()
         ? el("button", { class: "btn", onclick: () => doRoll(ch, pool, rerender, true) }, "Enter dice")
@@ -548,7 +569,7 @@ function resultCard(ch, pool, legality, rerender) {
     el("div", { class: "result-head" },
       el("h3", { class: "result-word " + (total ? "is-success" : "is-failure") }, total ? `${total} success${total > 1 ? "es" : ""}` : "Failure"),
       // A success is stamped; a failure goes to static.
-      total ? successSeal() : el("span", { class: "faint" }, `${r.base.length + r.gear.length} dice`)),
+      total ? successSeal() : el("span", { class: "faint" }, diceWord(r.base.length + r.gear.length))),
     total ? null : failureStatic(),
     diceRow(r, { rolling, kept: r.pushed ? pending.kept : null }),
     el("div", { class: "faint" },
@@ -573,7 +594,7 @@ function resultCard(ch, pool, legality, rerender) {
         class: "btn btn-block" + (legality.must ? " btn-primary" : ""),
         "data-bot": "roll-push", "data-bot-dice": rerollable,
         onclick: () => doPush(ch, pool, rerender)
-      }, legality.must ? `Push (${rerollable} dice — a trauma compels you)` : `Push ${rerollable} dice`));
+      }, legality.must ? `Push (${diceWord(rerollable)} — a trauma compels you)` : `Push ${diceWord(rerollable)}`));
       card.append(el("p", { class: "faint" }, "Each 1 on a base die costs a point of Hope; each 1 on a gear die degrades the gear."));
     }
   } else {
@@ -606,8 +627,13 @@ function resultCard(ch, pool, legality, rerender) {
     }, "Resist the stun"));
   }
 
+  // An attack has a target or a weapon; a roll to talk, sneak or fix has neither, and gets no
+  // damage or fight-back buttons.
+  const attack = !!(pending.targetId || pending.weaponId);
+  const hitNow = total > 0 && pending.targetId && weapon?.special !== "stun" && !r.applied;
   const actions = el("div", { class: "btn-row", style: "margin-top:12px" },
-    el("button", { class: "btn", onclick: () => { pending.result = null; rerender(); } }, "Clear"));
+    el("button", { class: "btn" + (hitNow ? "" : " btn-primary"), "data-bot": "roll-new", onclick: () => { pending.result = null; rerender(); } }, "New roll"));
+  if (!attack) { card.append(actions); return card; }
   if (pending.ambush) {
     const t = refer(pending.targetId ? findCombatant(pending.targetId) : null);
     card.append(el("p", { class: "faint" },
@@ -922,7 +948,7 @@ export async function rallyDialog(target, onDone) {
 }
 
 // ================================================================ damage flow
-export async function damageDialog(ch, onDone, { amount: preset = null, self = false } = {}) {
+export async function damageDialog(ch, onDone, { amount: preset = null, self = false, forced = false } = {}) {
   // From the sheet (`self`), the one hurt is that Traveler — never the target an attack in the
   // dice tray happens to be aimed at, and never with that attack's damage as the default.
   const combatTarget = !self && pending?.targetId ? findCombatant(pending.targetId) : null;
@@ -947,9 +973,11 @@ export async function damageDialog(ch, onDone, { amount: preset = null, self = f
     el("div", { class: "field" }, el("label", {}, "Damage"), amount),
     el("div", { class: "field" }, el("label", {}, "Armor or cover"), armor));
 
+  // A hit that has already been rolled (`forced`) has to land: no Cancel, no dismissing it.
   const go = await modal({
-    title: "Apply damage", body,
-    actions: [{ label: "Apply", value: true, class: "btn-primary" }, { label: "Cancel", value: false }]
+    title: "Apply damage", body, dismissible: !forced,
+    actions: forced ? [{ label: "Apply", value: true, class: "btn-primary" }]
+      : [{ label: "Apply", value: true, class: "btn-primary" }, { label: "Cancel", value: false }]
   });
   if (!go) return;
 
@@ -1306,7 +1334,23 @@ export function setTarget(id) {
 /** Something hit this Traveler: a clean table (no stale target), then the damage dialog. */
 export function takeHit(ch, amount, onDone) {
   pending = { charId: ch.id, attr: "strength", gear: 0, modifier: 0, talents: [], opposedId: null, result: null, weaponId: null };
-  return damageDialog(ch, onDone, { amount });
+  return damageDialog(ch, onDone, { amount, forced: true });
+}
+
+/**
+ * The tray closing with a hit rolled at someone in the fight and never applied: the attack
+ * already cost the turn, so the hit must not vanish with the tray. Returns the attacker, or null.
+ */
+export function unappliedHit() {
+  const r = pending?.result;
+  if (!r || r.applied || !pending.targetId || !successes(r)) return null;
+  if (pending.weaponId && findWeapon(pending.weaponId)?.special === "stun") return null;
+  if (!getCombat()?.active || !findCombatant(pending.targetId)) return null;
+  return getCharacter(pending.charId) || null;
+}
+export async function applyUnappliedHit(onDone) {
+  const ch = unappliedHit();
+  if (ch) await damageDialog(ch, onDone, { forced: true });
 }
 
 /** The fight's Attack button: this Traveler's pool, aimed at that combatant. */

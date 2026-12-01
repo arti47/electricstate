@@ -49,9 +49,15 @@ const QUESTIONS = {
   wrap: ["What do you take with you?", "What do you leave behind?", "Who will remember you here?"]
 };
 const ANYTIME = ["What happens next?", "What do you notice?", "What is going through your head?"];
-export const questionFor = (beatId, n = 0) => {
+// Questions that need a group make no sense to a lone Traveler: swapped for one-person ones.
+const ALONE = {
+  "Who is awake, and who is pretending to sleep?": "Are you awake, or only pretending to sleep?",
+  "Who is talking, and about what?": "What are you thinking about?"
+};
+export const questionFor = (beatId, n = 0, travelers = 2) => {
   const list = QUESTIONS[beatId] || ANYTIME;
-  return list[((n % list.length) + list.length) % list.length];
+  const q = list[((n % list.length) + list.length) % list.length];
+  return travelers < 2 ? (ALONE[q] || q) : q;
 };
 
 // ---------------------------------------------------------------- helpers

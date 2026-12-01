@@ -11,7 +11,7 @@ import { getJournal, addJournal, updateJournal, removeJournal, sessionNo, getMem
          listCharacters, getRollLog, getJourney } from "./store.js";
 import { write as jwrite, chapters, bookMarkdown, questionFor, meaningWords, readings, chooseReading, candidates,
          syncChapters, syncMilestones, syncConsequences } from "./journal.js";
-import { advance, soloCard, settleChoices, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
+import { director, playAct, whoseTurn, rollForTurn, settleChoices, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
 import { activeStop } from "./stops.js";
 import { Settings } from "./settings.js";
 import { maxHealth, maxHope, tracksBliss, isDronePilot } from "./derived.js";
@@ -93,17 +93,21 @@ export function buildJournal(rerender, state, beat, j) {
     el("p", { class: "beat-now" }, tidy(beat.now) || "—"),
     showCard ? el("p", { class: "beat-card-line" }, state.card.line) : null,
     rolledNow ? el("p", { class: "roll-echo" }, el("strong", {}, lastRoll.label || "Roll"), " ", lastRoll.outcome || "", " — say what it looked like, then press on.") : null,
-    beat.you ? el("p", { class: "beat-you" }, beat.you) : null));
+    beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
+    whoseTurn() ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null));
 
   const grid = el("div", { class: "btn-grid dash-choices" });
   for (const c of choices) {
     // Choosing is one of the three ways in: the choice itself goes on the page.
-    const mark = () => addJournal({ kind: "choice", text: c.label });
+    // Opening the dice is not a choice made: the roll writes its own line if one happens.
+    // Only story choices go in the diary: opening the dice writes its own line if a roll
+    // happens, and setup links ("Carry on with one", "Plan the road") are not the story.
+    const mark = () => { if (!c.href || c.href === "#/combat") addJournal({ kind: "choice", text: c.label }); };
     grid.append(c.href
-      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, onclick: mark }, c.label)
+      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, onclick: () => { mark(); if (c.href === "#/dice") rollForTurn(); } }, c.label)
       : el("button", {
           class: "btn" + (c.primary ? " btn-primary" : ""), "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, 
-          onclick: async () => { mark(); haptic(); advance(c.act); if (c.act === "scene") await soloCard(); rerender(); }
+          onclick: async () => { mark(); haptic(); await playAct(c.act); rerender(); }
         }, c.label));
   }
   wrap.append(grid);
@@ -174,7 +178,7 @@ function entryView(e, rerender, { readOnly = false } = {}) {
 
 // ---------------------------------------------------------------- your words
 function composer(beat, rerender) {
-  const q = questionFor(beat.id, questionTurn);
+  const q = questionFor(beat.id, questionTurn, listCharacters().filter((c) => !c.state?.dead).length);
   const box = el("textarea", { rows: 2, "aria-label": freeWrite ? "Write what happens" : q, placeholder: freeWrite ? "Write what happens…" : q });
   const send = () => {
     if (!box.value.trim()) { box.focus(); return; }
@@ -248,7 +252,10 @@ async function askDialog(rerender) {
   haptic("roll");
   await modal({
     title: r.answer,
-    body: el("div", {}, el("div", { class: "card-reveal" }, playingCard(r.card)), el("p", { class: "faint" }, `${question} · ${r.read.label}`)),
+    body: el("div", {}, el("div", { class: "card-reveal" }, playingCard(r.card)), el("p", { class: "faint" }, question),
+      // A yes/no to your question is not "good or bad for the Travelers": the card's colour
+      // answers, its rank says how firmly. House reading, said so.
+      el("p", { class: "faint" }, "Red is yes, black is no; the higher the card, the firmer the answer. A house reading of the book's Tilt.")),
     actions: [{ label: "Good", value: true, class: "btn-primary" }]
   });
   rerender();
@@ -293,7 +300,9 @@ function slimDash(cast, moved, beat) {
   dash.append(cluster);
 
   const combat = getCombat();
-  const crisis = ["pressure", "crisis", "fighting"].includes(beat.id);
+  // A fight that has ended since this beat is not still "needed now".
+  const settled = (getJourney()?.fightEndedAt || 0) > (director().at || 0);
+  const crisis = ["pressure", "crisis", "fighting"].includes(beat.id) && !settled;
   const helmetOn = cast.some((c) => c.state?.wearingCaster);
   const hurtCar = j?.vehicle && ((j.hull ?? j.vehicle.hull) < j.vehicle.hull || j.chase || (j.maneuverability != null && j.maneuverability < j.vehicle.maneuverability));
   const lamp = (href, mark, label, lit, badge = null) => el("a", {

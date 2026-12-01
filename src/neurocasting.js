@@ -204,7 +204,7 @@ function build(rerender) {
       if (!pushLegality(ch).may) log.append(el("p", { class: "faint" }, "A trauma prevents you from pushing."));
       else if (rerollable) {
         log.append(el("button", { class: "btn btn-block", style: "margin-top:8px", onclick: () => pushNeuro(ch, rerender) },
-          `Push ${rerollable} dice`));
+          `Push ${rerollable === 1 ? "1 die" : `${rerollable} dice`}`));
         log.append(el("p", { class: "faint" }, "Each 1 on a base die costs a point of Hope; each 1 on a gear die degrades the gear."));
       }
     }

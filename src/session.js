@@ -23,6 +23,8 @@ import { currentStep } from "./play.js";
 import { Settings } from "./settings.js";
 import { getCombat } from "./combat.js";
 import { rollGender, splitPairedName, subj, Subj } from "./pronouns.js";
+import { rollFor } from "./roller.js";
+import { advanceTime } from "./lifecycle.js";
 import { showToast, explain, modal, diceRow, haptic } from "./ui.js";
 import { sceneBand } from "./scene.js";
 import { portrait, playingCard, gauge, windshieldFrame, fuelDial } from "./graphics.js";
@@ -120,9 +122,10 @@ function roadLine() {
     const seen = director().routeSeen || 0;
     if (seen < rolled.length) {
       write({ routeSeen: seen + 1 });
-      return { text: `Ahead of you: ${rolled[seen]}.`, stop: false };
+      return { text: `Ahead of you: ${rolled[seen]}.`, stop: false, place: rolled[seen] };
     }
-    return { text: `Ahead of you: ${pick(ROUTE_FEATURES)}.`, stop: false };
+    const place = pick(ROUTE_FEATURES);
+    return { text: `Ahead of you: ${place}.`, stop: false, place };
   }
   const encounter = MINOR_ENCOUNTERS[d6() + 1] || pick(Object.values(MINOR_ENCOUNTERS));
   const who = someone();
@@ -132,10 +135,17 @@ function roadLine() {
   };
 }
 
-function arrivalLine(stop) {
-  const place = pick(LOCATIONS).toLowerCase();
-  const need = String(stop.need).toLowerCase();
-  return `You reach somewhere with ${place} and not much else. In the way: ${stop.blocker.toLowerCase()} — you are not driving through that today. What this place needs: ${need}.`;
+// Table entries are fragments with no fixed part of speech: they go after a label and a
+// colon, never inside a sentence.
+function arrivalLine(stop, place = null) {
+  const here = String(place || pick(LOCATIONS)).replace(/\.$/, "");
+  return `You stop. The place: ${here}. In the way: ${stop.blocker.replace(/\.$/, "")} — you are not driving through that today. What this place needs: ${String(stop.need).replace(/\.$/, "")}.`;
+}
+
+/** Pulling over for what the road put in front of you: the same people, played out. */
+function encounterLine(enc) {
+  const who = enc.who || someone();
+  return `You pull over. ${enc.text} ${who.name}. Right now: ${pick(NPC_EMOTION_LIST).toLowerCase()}. What ${subj(who)} wants: ${pick(NPC_MOTIVE_LIST).toLowerCase()}.`;
 }
 
 function sceneLine(stop) {
@@ -145,9 +155,9 @@ function sceneLine(stop) {
   const options = [
     () => `${who.name} finds you first — ${reaction}. ${Subj(who)} wants to talk about one thing: ${pick(CONVERSATION_SUBJECTS).toLowerCase()}.`,
     () => `${who.name}. Personality: ${pick(NPC_PERSONALITY_LIST).toLowerCase()}. Right now: ${pick(NPC_EMOTION_LIST).toLowerCase()}. What ${subj(who)} wants: ${pick(NPC_MOTIVE_LIST).toLowerCase()}. How ${subj(who)} gets it: ${pick(NPC_METHOD_LIST).toLowerCase()}.`,
-    () => `${stop.conflict.a} and ${stop.conflict.b} are arguing about ${String(stop.conflict.over).toLowerCase()}, loudly, and both sides look round at you.`,
-    () => `Somebody points you toward the ${pick(stop.locations).toLowerCase()}. ${who.name} says to be careful there, and will not say why.`,
-    () => `${who.name} — ${d66Pick(NPC_QUIRKS).toLowerCase()} — is the only one here who will answer a question.`
+    () => `An argument, loud, and both sides look round at you. One side: ${stop.conflict.a}. The other: ${stop.conflict.b}. Over: ${String(stop.conflict.over).toLowerCase()}.`,
+    () => `${who.name} says to be careful at one place here, and will not say why. The place: ${pick(stop.locations).replace(/\.$/, "")}.`,
+    () => `${who.name} is the only one here who will answer a question. Quirk: ${d66Pick(NPC_QUIRKS).toLowerCase().replace(/\.$/, "")}.`
   ];
   return pick(options)();
 }
@@ -162,7 +172,10 @@ function travelerEventLine() {
   if (!cast.length) return null;
   const ch = pick(cast);
   const event = TRAVELER_EVENTS[d6() - 1].event;
-  return `This one is about ${ch.name}. ${event}`;
+  // An event about the Flaw or the Dream says which one, so nobody has to go and look.
+  const flaw = /flaw/i.test(event) && ch.flaw ? ` The Flaw: ${String(ch.flaw).replace(/\.$/, "")}.` : "";
+  const dream = /dream/i.test(event) && ch.dream ? ` The Dream: ${String(ch.dream).replace(/\.$/, "")}.` : "";
+  return `This one is about ${ch.name}. ${event}${flaw}${dream}`;
 }
 
 // ----------------------------------------------------------------- the script
@@ -231,9 +244,17 @@ export function beatFor(state = director()) {
       return { id: "road", heading: "On the road",
         now: state.now,
         you: "You can stop for this or leave it in the mirror. Neither is wrong — an encounter is mood, not an obligation.",
-        choices: [{ label: "Stop and deal with it", act: "arrive", primary: true },
+        choices: [{ label: "Stop and deal with it", act: state.roadside ? "encounter" : "arrive", primary: true },
                   { label: "Drive past", act: "road" },
                   { label: "Roll for it", href: "#/dice" }] };
+
+    case "encounter":
+      // A roadside encounter is a scene of its own, not a Stop: deal with it, then drive on.
+      return { id: "encounter", heading: "By the road", now: state.now, after: "road",
+        you: "Say what you do. Roll if it could go badly. When it is done, the road is still there.",
+        choices: [{ label: "Roll for it", href: "#/dice", primary: true },
+                  { label: "Back on the road", act: "road" },
+                  { label: "Stay — this is where we stop", act: "arrive" }] };
 
     case "arrived":
       return { id: "arrived", heading: "You have arrived", now: state.now,
@@ -334,17 +355,35 @@ export function advance(act) {
   }
 
   if (act === "road") {
+    // A stretch of road is hours: the clock moves a Shift (driving, not resting; asleep on
+    // the Night Shift), so the narration's Shift and the Time screen agree.
+    const j = getJourney();
+    if (j && state.beat !== "idle") {
+      const night = (j.shift || SHIFT_NAMES[0]) === SHIFT_NAMES[SHIFT_NAMES.length - 1];
+      advanceTime("shift", { resting: false, travelled: !!j.vehicle, slept: night, fed: true });
+    }
     const line = roadLine();
     say(line.text, "road");
     recall();
-    write({ beat: "road", now: line.text });
+    // What is on the road is kept, so stopping for it plays out that thing, not a new one.
+    write({ beat: "road", now: line.text, roadside: line.who ? { text: line.text, who: line.who } : null, roadPlace: line.place || null });
+    return;
+  }
+
+  if (act === "encounter") {
+    const enc = state.roadside;
+    if (!enc) { advance("arrive"); return; }
+    const now = encounterLine(enc);
+    say(now, "scene");
+    write({ beat: "encounter", now, roadside: null });
     return;
   }
 
   if (act === "arrive") {
     const fresh = saveStop(makeStop(""), { makeActive: true });
     setActiveStop(fresh.id);
-    const now = arrivalLine(fresh);
+    const now = arrivalLine(fresh, state.roadPlace);
+    write({ roadPlace: null });
     say(now, "arrive");
     write({ beat: "arrived", now, stopId: fresh.id, scenes: 0, firedSeen: 0 });
     return;
@@ -364,6 +403,8 @@ export function advance(act) {
 
   if (act === "pressure") {
     if (!stop) { advance("scene"); return; }
+    // Time passing at a Stop is a Stretch on the real clock, as well as a Countdown step.
+    if (getJourney()) advanceTime("stretch", { resting: false, fed: true });
     const fired = advanceCountdown(stop.id);
     if (!fired) {
       const now = "It has all happened. Whatever this place was going to do to you, it has done.";
@@ -407,7 +448,37 @@ export async function soloCard() {
     ? `${drawn.note}${drawn.extra ? ` — ${drawn.extra}` : ""}`
     : tiltSentence(drawn.tilt, "This scene");
   say(`Card: ${drawn.card.rank}${{ spades: "♠", hearts: "♥", diamonds: "♦", clubs: "♣" }[drawn.card.suit]}. ${line}`, "card");
-  write({ card: { suit: drawn.card.suit, rank: drawn.card.rank, line, left: drawn.left, shuffled: drawn.shuffled } });
+  const card = { suit: drawn.card.suit, rank: drawn.card.rank, line, left: drawn.left, shuffled: drawn.shuffled };
+  write({ card });
+  return card;
+}
+
+/** Whose move it is in group play (null with one Traveler): the beat names them. */
+export function whoseTurn(state = director()) {
+  const cast = listCharacters().filter((c) => !c.state?.dead);
+  if (cast.length < 2) return null;
+  return cast[(state.turn || 0) % cast.length];
+}
+
+/** A dice link on a beat rolls for whoever has the move, not for the first Traveler. */
+export function rollForTurn() {
+  const who = whoseTurn();
+  if (who) rollFor(who.id);
+}
+
+/**
+ * Press a choice. A new scene turns its card first, so the record reads in the order it
+ * happened: the card, then what it brought about. (The beat's own line clears the card from
+ * the glass, so it is put back on after.)
+ */
+export async function playAct(act) {
+  // With two or more Travelers the move passes round the table, one beat each.
+  const moves = (director().turn || 0) + 1;
+  write({ turn: moves });
+  if (act !== "scene") { advance(act); return; }
+  const card = await soloCard();
+  advance(act);
+  if (card) write({ card });
 }
 
 // ==================================================================== screen
@@ -475,14 +546,15 @@ function build(rerender) {
   const actions = el("div", { class: "btn-grid dash-choices" });
   for (const c of choices) {
     actions.append(c.href
-      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, }, c.label)
+      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, onclick: c.href === "#/dice" ? rollForTurn : null, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, }, c.label)
       : el("button", {
           class: "btn" + (c.primary ? " btn-primary" : ""), "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, 
-          onclick: async () => { advance(c.act); if (c.act === "scene") await soloCard(); rerender(); }
+          onclick: async () => { await playAct(c.act); rerender(); }
         }, c.label));
   }
   const dash = el("section", { class: "dashboard", "aria-label": "Dashboard" },
-    beat.you ? el("p", { class: "beat-you" }, beat.you) : null, echo, actions);
+    beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
+    whoseTurn() ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null, echo, actions);
 
   // Instruments: one gauge per Traveler, then the fuel. Tapping a gauge opens the sheet.
   const cast = listCharacters();
@@ -517,7 +589,9 @@ function build(rerender) {
 
   // Warning lights: always there, lit only when the situation calls for that tool.
   const combat = getCombat();
-  const crisis = ["pressure", "crisis", "fighting"].includes(beat.id);
+  // A fight that has ended since this beat is not still "needed now".
+  const settled = (getJourney()?.fightEndedAt || 0) > (director().at || 0);
+  const crisis = ["pressure", "crisis", "fighting"].includes(beat.id) && !settled;
   const helmetOn = cast.some((c) => c.state?.wearingCaster);
   const hurtCar = j?.vehicle && ((j.hull ?? j.vehicle.hull) < j.vehicle.hull || j.chase || (j.maneuverability != null && j.maneuverability < j.vehicle.maneuverability));
   const lamp = (href, mark, label, lit, badge = null) => el("a", {

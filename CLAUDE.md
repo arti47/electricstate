@@ -799,3 +799,29 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     open drawer's `.btn-block` overflowed the page by 15px. Bot fix with it: in the tray the walk
     presses the lit **Apply damage** (`roll-apply`) or **Done** (`tray-done`), never Roll again
     forever, and 12 beats of one fight is reported as a stall.
+- **AI playtest (solo, ~95 presses) — every finding fixed.**
+  - **Debrief is once per session per Traveler.** `ch.state.debriefedSession = sessionNo()` is set
+    the moment an advancement choice is made (roll, Flaw, Skip), so End the session pressed again
+    or a page dying mid-debrief never grants a second roll. The session closes (log cleared,
+    `nextSession()` now in every mode, resolved Stop cleared, director reset) *before* the final
+    card. The talent pick after a low roll cannot be dismissed. "This session" reads oldest
+    first, labelled, with your own journal lines. The Flaw button says it ends improvement.
+  - **A rolled outcome cannot be closed away.** The Threat's take-it/react dialog and a rolled
+    hit's damage dialog (`damageDialog(…, { forced: true })`) are not dismissible; a hit rolled
+    in a fight and never applied is applied when the tray closes (`roller.unappliedHit()`).
+  - **Play:** a roadside encounter is kept on the director (`roadside`) and *Stop and deal with it*
+    plays it as an `encounter` beat; a route sight becomes the arrival's place (`roadPlace`).
+    Driving on spends a Shift on the real clock (`advanceTime("shift", …)`), *Time passes* a
+    Stretch. A scene turns its card first (`playAct()`), so the record reads card → beat. In
+    group play the move rotates (`director.turn`, `whoseTurn()`, shown as "X's move") and a roll
+    from Play opens the dice for that Traveler (`rollForTurn()`). Setup links and dice links are
+    not written to the diary as choices. Lone Travelers get one-person questions.
+  - **Combat:** downed Threats are never "up"; the round line says who is acting now; *Attack this*
+    only on the other side's cards; a Threat's range comes from the zones; the lamps go out once
+    a fight has ended since the beat.
+  - **Dice:** carried weapons listed first; in a fight range follows the zones; a roll with no
+    target and no weapon shows no damage / fight-back buttons; after a result **New roll** (or
+    **Apply damage** on a hit) is lit, never Roll again. Ask the deck says red = yes, black = no.
+  - Roll the rest only hands out road vehicles; narration uses labels for table entries;
+    plurals ("1 die", "1 Stop", "One of the Threats is").
+  - Bots: `setOut()` walks Play's setup ladder (carrying on alone in solo) until a story beat.

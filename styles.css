@@ -2999,3 +2999,6 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
   html[data-route="neuro"] .neuro-shield::after { animation: crt-roll 7s linear infinite; }
 }
 @keyframes crt-roll { from { background-position: 0 0; } to { background-position: 0 60px; } }
+
+/* Group play: whose move it is, under the beat. */
+.beat-turn { margin: 4px 0 0; font: 600 .82rem/1.2 var(--font-head); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }

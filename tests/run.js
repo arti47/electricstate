@@ -1669,6 +1669,62 @@ await test("the book: chapters from the journal, and a Markdown file of it", () 
   assert.match(md, /\*We go in\.\*/);
 });
 
+await test("playtest: driving on moves the real clock a Shift", async () => {
+  const session = await import("../src/session.js");
+  store.resetAll();
+  makeChar({ name: "Driver" });
+  store.saveJourney({ destination: "x", vehicle: { name: "Van" }, shift: "Morning", day: 1, fuel: 10 });
+  session.resetDirector();
+  session.advance("open");
+  assert.equal(store.getJourney().shift, "Morning", "opening the session does not spend time");
+  session.advance("road");
+  assert.equal(store.getJourney().shift, "Day", "a stretch of road is a Shift on the Time screen too");
+});
+
+await test("playtest: stopping for a roadside encounter plays that encounter, not a new Stop", async () => {
+  const session = await import("../src/session.js");
+  const stops = await import("../src/stops.js");
+  store.resetAll();
+  makeChar({ name: "Driver" });
+  store.saveJourney({ destination: "x", vehicle: { name: "Van" } });
+  session.resetDirector();
+  const j = store.getJourney();
+  store.saveJourney({ ...j, director: { ...session.director(), beat: "road", now: "A breakdown. Wes is there.",
+    roadside: { text: "A breakdown. Wes is there.", who: { name: "Wes Grimaldi", gender: "male" } } } });
+  const beat = session.beatFor();
+  assert.equal(beat.choices[0].act, "encounter");
+  session.advance("encounter");
+  const d = session.director();
+  assert.equal(d.beat, "encounter");
+  assert.match(d.now, /Wes Grimaldi/, "the same person is still there");
+  assert.equal(stops.activeStop(), null, "no Stop was invented");
+});
+
+await test("playtest: a Threat at 0 Health is never the one who is up", async () => {
+  const combat = await import("../src/combat.js");
+  const c = { startingSide: "enemies", round: 1, combatants: [
+    { id: "t1", kind: "threat", side: "enemies", health: 0, acted: false, zone: 0 },
+    { id: "p1", kind: "traveler", side: "travelers", acted: false, zone: 0 }] };
+  assert.equal(combat.turnOrder(c).upNext.id, "p1");
+});
+
+await test("playtest: a lone Traveler is not asked who else is awake", async () => {
+  const journal = await import("../src/journal.js");
+  assert.doesNotMatch(journal.questionFor("opening", 0, 1), /who is pretending/i);
+  assert.match(journal.questionFor("opening", 0, 2), /pretending/);
+});
+
+await test("playtest: in group play the move passes round the table", async () => {
+  const session = await import("../src/session.js");
+  store.resetAll();
+  makeChar({ name: "Ann" }); makeChar({ name: "Bo" });
+  store.saveJourney({ destination: "x", vehicle: { name: "Van" } });
+  session.resetDirector();
+  const first = session.whoseTurn().name;
+  await session.playAct("open");
+  assert.notEqual(session.whoseTurn().name, first, "the next beat belongs to the next Traveler");
+});
+
 const failed = results.filter((r) => r[0] === "FAIL");
 for (const [status, name, msg] of results) {
   console.log(`${status === "pass" ? "  ok" : "FAIL"}  ${name}${msg ? `\n        ${msg}` : ""}`);

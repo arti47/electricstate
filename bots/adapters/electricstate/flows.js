@@ -304,6 +304,29 @@ async function beat(ctx, bot) {
   await dismiss(ctx);
 }
 
+/**
+ * Setting out: walk Play's setup ladder (a second Traveler or carry on alone, the Journey,
+ * Tension) until Play offers the story itself. Solo carries on with one Traveler.
+ */
+const STORY_BEATS = new Set(["idle", "opening", "road", "encounter", "arrived", "scene", "pressure", "crisis", "wrap"]);
+async function setOut(ctx, bot) {
+  for (let k = 0; k < 10; k++) {
+    await go(ctx, "#/session");
+    await ctx.screen.waitFor("beat-choice", null, 1200);
+    const choices = await ctx.screen.all("beat-choice");
+    if (choices.some((c) => STORY_BEATS.has(c.beat))) return true;
+    const alone = choices.find((c) => /Carry on with one/.test(c.text));
+    if (alone) { await ctx.screen.tap("beat-choice", { where: { beat: alone.beat, act: alone.act } }); await wait(ctx, 250); }
+    else if (choices.length) {
+      const lit = choices.find((c) => c.lit === "1") || choices[0];
+      await ctx.screen.tap("beat-choice", { where: { beat: lit.beat, act: lit.act } }); await wait(ctx, 250);
+    }
+    await litWalk(ctx, bot, 20);
+  }
+  await ctx.find("stall", "Play never got past setting out", "", bot);
+  return false;
+}
+
 /** The GM bot: keeps a Stop in play and turns the Countdown now and then. */
 async function gmTurn(ctx, bot) {
   await go(ctx, "#/gm");
@@ -319,4 +342,4 @@ async function debrief(ctx, bot) {
 }
 
 module.exports = { wait, go, route, dismiss, confirm, travelers, sheet, tensionRows, addPregen, addWizard, startingTension,
-  rollHere, rollFor, takeDamage, rest, talk, blissStep, litWalk, beat, gmTurn, debrief, story };
+  rollHere, rollFor, takeDamage, rest, talk, blissStep, litWalk, setOut, beat, gmTurn, debrief, story };

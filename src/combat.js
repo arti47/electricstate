@@ -212,7 +212,8 @@ export function turnOrder(c = getCombat()) {
   if (!c) return { ordered: [], upNext: null, waiting: 0 };
   const rank = (x) => (x.side === c.startingSide ? 0 : 2) + (x.acted ? 1 : 0);
   const ordered = [...c.combatants].sort((a, b) => rank(a) - rank(b));
-  const waiting = ordered.filter((x) => !x.acted);
+  // A Threat at 0 Health is out of the fight (Threats make no death rolls): never "up".
+  const waiting = ordered.filter((x) => !x.acted && !(x.kind === "threat" && (x.health ?? 1) <= 0));
   return { ordered, upNext: waiting[0] || null, waiting: waiting.length };
 }
 
@@ -266,7 +267,7 @@ function build(rerender) {
   const endFight = async () => {
     const down = c.combatants.filter((x) => x.kind === "threat" && (x.health ?? 1) <= 0).length;
     const ok = await confirmModal("End the fight?",
-      `Zones, rounds and every Threat's remaining health are discarded.${down ? ` ${down} of the Threats are already down.` : ""} Each Traveler keeps the Health on the sheet, and anyone Incapacitated still owes a serious injury roll.`,
+      `Zones, rounds and every Threat's remaining health are discarded.${down ? (down === 1 ? " One of the Threats is already down." : ` ${down} of the Threats are already down.`) : ""} Each Traveler keeps the Health on the sheet, and anyone Incapacitated still owes a serious injury roll.`,
       "End it");
     if (!ok) return;
     endCombat();
@@ -294,7 +295,9 @@ function build(rerender) {
     el("div", { class: "card-row" },
       el("strong", {}, `Round ${c.round}`),
       el("span", { style: "display:flex;align-items:center;gap:4px" },
-        el("span", { class: "faint" }, c.startingSide === "travelers" ? "Travelers act first" : "Enemies act first"),
+        el("span", { class: "faint" }, !upNext || upNext.side === c.startingSide
+          ? (c.startingSide === "travelers" ? "Travelers act first" : "The other side acts first")
+          : (upNext.side === "travelers" ? "Now the Travelers" : "Now the other side")),
         moreMenu([{ label: "End combat", danger: true, run: endFight }], "Combat actions"))),
     el("div", { class: "card-row" },
       el("span", {}, upNext ? el("strong", {}, `${upNext.name} is up`) : el("strong", {}, "Everyone has gone")),
@@ -406,14 +409,15 @@ function combatantCard(combatant, c, rerender) {
     // With nobody standing on the other side, "Add who you are fighting" or "End the fight" is
     // the lit button: lighting Turn spent as well sent the round loop spinning with no one to fight.
     el("button", { class: "btn" + (isUp && !turnAct && c.combatants.some((x) => x.side !== "travelers" && (x.health ?? 1) > 0) ? " btn-primary" : ""), onclick: () => update({ acted: true }) }, "Turn spent"),
-    el("button", {
+    // Attacking someone is done from the other side's card — never on your own.
+    combatant.side !== "travelers" ? el("button", {
       class: "btn", onclick: async () => {
         // The tray rolls over the fight, so the tracker stays where it was.
         const [{ setTarget }, { openTray }] = await Promise.all([import("./roller.js"), import("./router.js")]);
         setTarget(combatant.id);
         openTray();
       }
-    }, "Attack this"),
+    }, "Attack this") : null,
     ch ? el("a", { class: "btn", href: `#/sheet/${ch.id}` }, "Sheet") : null,
     // "Law Enforcement 1, 2, 3" gets real names at the table within thirty seconds.
     !ch ? el("button", {
@@ -459,15 +463,21 @@ async function enemyAttack(combatant, c, rerender) {
     ...(t.damage != null ? [el("option", { value: "__natural" }, `Teeth and claws (Damage ${t.damage})`)] : []),
     ...WEAPONS.map((w) => el("option", { value: w.id, selected: named[0]?.id === w.id }, w.name)));
   const bandFor = (x) => { const d = Math.abs(x.zone - combatant.zone); return d === 0 ? "engaged" : d === 1 ? "medium" : d <= 4 ? "long" : "extreme"; };
-  const range = el("select", { "aria-label": "Range" }, ...RANGES.map((r) => el("option", { value: r.id, selected: r.id === bandFor(nearest) }, `${r.label} — ${r.blurb}`)));
-  target.addEventListener("change", () => { range.value = bandFor(c.combatants.find((x) => x.id === target.value)); });
+  // The zones already say how far it is: range follows the target, it is not a question.
+  const rangeLabel = (id) => RANGES.find((r) => r.id === id)?.label || id;
+  const range = { value: bandFor(nearest) };
+  const rangeText = el("p", { class: "faint" }, `Range: ${rangeLabel(range.value)}, from the zones.`);
+  target.addEventListener("change", () => {
+    range.value = bandFor(c.combatants.find((x) => x.id === target.value));
+    rangeText.textContent = `Range: ${rangeLabel(range.value)}, from the zones.`;
+  });
 
   const go = await modal({
     title: `${combatant.name} attacks`,
     body: el("div", {},
       el("div", { class: "field" }, el("label", {}, "Who at"), target),
       el("div", { class: "field" }, el("label", {}, "With"), weapon),
-      el("div", { class: "field" }, el("label", {}, "Range"), range),
+      rangeText,
       el("p", { class: "faint" }, "Engaged is close combat on Strength; further is ranged on Agility. The weapon adds its gear dice. One 6 hits; each extra 6 adds a point of damage. Threats never push.")),
     actions: [{ label: "Roll", value: true, class: "btn-primary" }, { label: "Cancel", value: false }]
   });
@@ -501,6 +511,8 @@ async function enemyAttack(combatant, c, rerender) {
     body: el("div", {},
       el("p", { class: "mono faint" }, dice.join(" ")),
       el("p", {}, `${victim.name} can take the hit, or ${close ? "fight back with Strength" : "dodge with Agility"} — an opposed roll. Reacting costs ${poss(victim)} next turn but covers every attack until then.`)),
+    // The attack is rolled: the answer cannot be dismissed, or the hit would vanish.
+    dismissible: false,
     actions: [{ label: "Take the hit", value: "take", class: "btn-primary" }, { label: reactLabel, value: "react" }]
   }) : "take";
 

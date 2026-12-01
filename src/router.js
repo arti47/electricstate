@@ -331,6 +331,8 @@ export function closeTray({ rerender = true } = {}) {
   document.body.classList.remove("tray-open");
   $("#trayBtn")?.classList.remove("is-on");
   if (rerender) render();   // the tray borrowed the vitals bar; give it back to the screen
+  // A hit rolled in a fight and never applied would vanish with the tray: land it now.
+  import("./roller.js").then(({ applyUnappliedHit }) => applyUnappliedHit(() => render()));
 }
 
 export function render() {

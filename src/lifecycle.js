@@ -15,7 +15,7 @@ import { showToast, modal, confirmModal, explain, actionBar, haptic, related } f
 import { renderVitals } from "./sheet.js";
 import { describeTalent } from "./wizard.js";
 import { journalMode, sessionSummary } from "./journal.js";
-import { addJournal, nextSession, sessionNo } from "./store.js";
+import { addJournal, nextSession, sessionNo, getJournal } from "./store.js";
 
 /** What a boundary's 1 damage set in motion, as a clause for its report. */
 const downNote = (outcome) => ({
@@ -266,8 +266,6 @@ export function lifecycleScreen(param) {
     // …and then back to Play, where the next session starts from the top.
     requestAnimationFrame(async () => {
       if (!(await debrief(rerender))) return;
-      const { resetDirector } = await import("./session.js");
-      resetDirector();
       location.hash = "#/session";
     });
   }
@@ -294,7 +292,7 @@ function build(rerender) {
   const OPTION_ICON = { resting: "bed", nurse: "med", slept: "moon", fed: "food", cold: "snow",
     extremeCold: "snow", travelled: "car", neurocastToday: "helmet" };
   const chip = (label, key) => el("label", { class: "chip-toggle" },
-    el("input", { type: "checkbox", checked: opts[key], "data-bot": "time-option", "data-bot-key": key, onchange: (e) => { opts[key] = e.target.checked; } }),
+    el("input", { type: "checkbox", checked: opts[key], "aria-label": label, "data-bot": "time-option", "data-bot-key": key, onchange: (e) => { opts[key] = e.target.checked; } }),
     icon(OPTION_ICON[key] || "info", { size: 18 }), el("span", {}, label));
 
   wrap.append(el("div", { class: "chip-set", role: "group", "aria-label": "What happened" },
@@ -424,18 +422,31 @@ async function epilogue(rerender) {
 }
 
 // ------------------------------------------------------------------ debrief
+const EVENT_LABEL = { scene: "Scene", stretch: "A Stretch", shift: "A Shift", day: "A day", journey: "The Journey" };
+
 async function debrief(rerender) {
   const chars = listCharacters();
   if (!chars.length) { showToast("No Travelers to debrief."); return; }
+  // One debrief per session, per Traveler. Each Traveler is marked with the session number
+  // the moment an advancement choice is made, so pressing End the session again — or the
+  // page dying mid-debrief — never grants a second roll for the same session.
+  const n = sessionNo();
+  const pending = chars.filter((c) => c.state?.debriefedSession !== n && !c.state?.dead);
 
   // "Say how this Traveler followed their Dream this session" is a memory test three weeks
-  // after the fact. The app watched the whole thing; show it before asking.
-  const record = getSessionLog();
-  if (record.length) {
-    const body = el("div", {}, el("p", { class: "faint" }, "What the app saw happen since the last debrief."));
-    for (const e of record.slice(0, 20)) {
+  // after the fact. The app watched the whole thing; show it before asking — in the order it
+  // happened, with your own lines from the journal among it.
+  const record = [...getSessionLog()].reverse();
+  const mine = journalMode() ? getJournal().filter((e) => e.session === n && (e.kind === "mine" || e.kind === "answer")) : [];
+  if (pending.length && (record.length || mine.length)) {
+    const body = el("div", {}, el("p", { class: "faint" }, "What happened since the last debrief, oldest first."));
+    const rows = [
+      ...record.map((e) => ({ ts: e.ts || 0, label: EVENT_LABEL[e.kind] || (e.kind ? e.kind[0].toUpperCase() + e.kind.slice(1) : "Event"), text: e.text })),
+      ...mine.map((e) => ({ ts: e.ts || 0, label: "You wrote", text: e.text }))
+    ].sort((a, b) => a.ts - b.ts).slice(-24);
+    for (const e of rows) {
       body.append(el("div", { style: "padding:4px 0;border-top:1px solid var(--line-soft)" },
-        el("strong", {}, e.kind), el("div", { class: "faint" }, e.text || "—")));
+        el("strong", {}, e.label), el("div", { class: "faint" }, e.text || "—")));
     }
     await modal({
       title: "This session", body,
@@ -443,8 +454,9 @@ async function debrief(rerender) {
     });
   }
 
-  for (const ch of chars) {
+  for (const ch of pending) {
     if (ch.state?.improvementLocked) {
+      markDebriefed(ch.id, n);
       await modal({
         title: `${ch.name}`,
         body: el("p", { class: "faint" }, `This Traveler overcame the Flaw, so ${subj(ch)} cannot improve further — the debrief is still worth playing for the story and for Tension.`),
@@ -452,34 +464,47 @@ async function debrief(rerender) {
       });
       continue;
     }
-    await debriefOne(ch);
+    // Closed without choosing: this Traveler is still owed a debrief, and the session stays open.
+    if (!(await debriefOne(ch, n))) { rerender(); return false; }
   }
+
+  // Close the session before saying so, so nothing hangs on the last dialog being answered.
   clearSessionLog();   // the record covers one session; the next one starts empty
-  // In the journal the session closes with a card of what it held, and the next lines
-  // belong to the next session.
+  let summary = null;
   if (journalMode()) {
-    const n = sessionNo(), sum = sessionSummary(n);
+    const sum = sessionSummary(n);
     const text = `${sum.beats} beats · ${sum.lines} lines of yours · ${sum.rolls} rolls, ${sum.sixes} sixes${sum.pushes ? ` · ${sum.pushes} pushed` : ""}`;
     addJournal({ kind: "session", text, summary: sum });
-    nextSession();
-    await modal({
-      title: `Session ${n} complete`,
-      body: el("div", { class: "session-card" },
-        el("p", { class: "book-title" }, sum.chapters.length ? sum.chapters.join(" · ") : "On the road"),
-        el("p", {}, text),
-        el("p", { class: "faint" }, "It is all in the book.")),
-      actions: [{ label: "Good", value: true, class: "btn-primary" }]
-    });
+    summary = { sum, text };
   }
+  nextSession();
   // A Stop resolved this session is behind the group now: the next session starts on the
   // road, not back at "That is the Stop" asking for another debrief.
   const done = activeStop();
   if (done?.resolved) setActiveStop(null);
+  const { resetDirector } = await import("./session.js");
+  resetDirector();
   rerender();
+  if (summary) {
+    await modal({
+      title: `Session ${n} complete`,
+      body: el("div", { class: "session-card" },
+        el("p", { class: "book-title" }, summary.sum.chapters.length ? summary.sum.chapters.join(" · ") : "On the road"),
+        el("p", {}, summary.text),
+        el("p", { class: "faint" }, "It is all in the book.")),
+      actions: [{ label: "Good", value: true, class: "btn-primary" }]
+    });
+  }
   return true;
 }
 
-async function debriefOne(ch) {
+function markDebriefed(id, n) {
+  const next = structuredClone(listCharacters().find((c) => c.id === id));
+  next.state.debriefedSession = n;
+  saveCharacter(next);
+}
+
+async function debriefOne(ch, n) {
   const attrSelect = el("select", { "aria-label": "Attribute" },
     ...ATTRIBUTES.map((a) => el("option", { value: a.id }, `${a.label} ${ch.attributes[a.id]}`)));
 
@@ -493,16 +518,18 @@ async function debriefOne(ch) {
     title: `Debrief — ${ch.name || "Unnamed"}`, body,
     actions: [
       { label: "Improvement roll", value: "roll", class: "btn-primary" },
-      { label: "Overcame the Flaw", value: "flaw", class: "btn-danger" },
-      { label: "Skip", value: null }
+      { label: "Overcame the Flaw — ends improvement", value: "flaw", class: "btn-danger" },
+      { label: "Skip", value: "skip" }
     ]
   });
-  if (!choice) return;
+  if (!choice) return false;
+  if (choice === "skip") { markDebriefed(ch.id, n); return true; }
 
   if (choice === "flaw") {
     const sure = await confirmModal("Overcome the Flaw?",
       "Three improvement rolls right now, the Flaw is removed — and this Traveler can never improve again. The book advises leaving a session or two of play after this.", "Do it");
-    if (!sure) return;
+    if (!sure) return debriefOne(ch, n);
+    markDebriefed(ch.id, n);
     for (let i = 0; i < ADVANCEMENT.overcomeFlaw.immediateImprovementRolls; i++) {
       await improvementRoll(ch, attrSelect.value, i + 1);
     }
@@ -511,9 +538,11 @@ async function debriefOne(ch) {
     next.state.improvementLocked = true;
     saveCharacter(next);
     showToast(`${ch.name} is changed for good.`);
-    return;
+    return true;
   }
+  markDebriefed(ch.id, n);
   await improvementRoll(ch, attrSelect.value);
+  return true;
 }
 
 /** d6 against the attribute: higher raises it, equal or lower grants a talent. */
@@ -567,26 +596,30 @@ async function improvementRoll(ch, attrId, index) {
     el("p", {}, `Rolled ${die} against ${value} — no attribute gain, but experience turns into a talent. Justify it from something that happened in play.`),
     el("div", { class: "field" }, pick),
     detail);
-  const confirmed = await modal({
-    title: index ? `Improvement ${index} of 3` : "Improvement", body,
-    actions: [
-      { label: "Take it", value: "take", class: "btn-primary" },
-      { label: "Invent one", value: "invent" },
-      { label: "Skip", value: false }
-    ]
-  });
-  if (!confirmed) return;
-
-  const next = structuredClone(listCharacters().find((c) => c.id === ch.id));
-  if (confirmed === "invent") {
-    const invented = await inventTalent();
-    if (!invented) return;
-    next.customTalents = [...(next.customTalents || []), invented];
-    next.talents = [...(next.talents || []), invented.id];
-    saveCharacter(next);
-    showToast(`${invented.name} learned.`);
-    return;
+  // The roll is already spent: this choice cannot be dismissed, or the talent would be lost.
+  for (;;) {
+    const confirmed = await modal({
+      title: index ? `Improvement ${index} of 3` : "Improvement", body, dismissible: false,
+      actions: [
+        { label: "Take it", value: "take", class: "btn-primary" },
+        { label: "Invent one", value: "invent" },
+        { label: "Skip", value: false }
+      ]
+    });
+    if (!confirmed) return;
+    if (confirmed === "invent") {
+      const invented = await inventTalent();
+      if (!invented) continue;
+      const next = structuredClone(listCharacters().find((c) => c.id === ch.id));
+      next.customTalents = [...(next.customTalents || []), invented];
+      next.talents = [...(next.talents || []), invented.id];
+      saveCharacter(next);
+      showToast(`${invented.name} learned.`);
+      return;
+    }
+    break;
   }
+  const next = structuredClone(listCharacters().find((c) => c.id === ch.id));
   next.talents = [...(next.talents || []), pick.value];
   saveCharacter(next);
   showToast(`${findTalent(pick.value)?.name} learned.`);

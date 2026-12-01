@@ -610,6 +610,8 @@ onReset(() => { draft = null; });
 
 // ============================================================ Journey / vehicle
 // The group entity: one Destination, one vehicle, three shared items (p.62).
+const ROAD_VEHICLES = ["motorcycle", "dirtBike", "car2wd", "car4wd", "pickup", "van", "lightTruck", "heavyTruck", "bus"];
+
 export function journeyScreen() {
   const host = el("div");
   const rerender = () => host.replaceChildren(buildJourney(rerender));
@@ -664,7 +666,7 @@ function roadMap(j) {
   for (let i = resolved.length + (current && !current.resolved ? 1 : 0); i < planned; i++) { sight(); pin("stop", `Stop ${i + 1}`, "Ahead"); }
   while (f < features.length) sight();
   if (!planned && !features.length) pin("stop", "The road ahead", "Choose a length to see the Stops");
-  pin("end", j?.destination || "Somewhere to get to", length ? `${length.label} · ${length.stops[0]}–${length.stops[1]} Stops` : "Destination", icon("flag", { size: 18 }));
+  pin("end", j?.destination || "Somewhere to get to", length ? `${length.label} · ${length.stops[0] === length.stops[1] ? `${length.stops[0]} Stop${length.stops[0] === 1 ? "" : "s"}` : `${length.stops[0]}–${length.stops[1]} Stops`}` : "Destination", icon("flag", { size: 18 }));
   return el("ol", { class: "roadmap", "aria-label": "The road, from where you set out to where you are going", reversed: true }, ...rows.reverse());
 }
 
@@ -707,7 +709,7 @@ function buildJourney(rerender) {
       el("select", { onchange: (e) => save({ length: e.target.value }) },
         el("option", { value: "" }, "How many Stops?"),
         ...JOURNEY_LENGTH.map((l) => el("option", { value: l.id, selected: j.length === l.id },
-          `${l.label} — ${l.stops[0] === l.stops[1] ? l.stops[0] : `${l.stops[0]}–${l.stops[1]}`} Stops`)))),
+          `${l.label} — ${l.stops[0] === l.stops[1] ? `${l.stops[0]} Stop${l.stops[0] === 1 ? "" : "s"}` : `${l.stops[0]}–${l.stops[1]} Stops`}`)))),
 
     el("div", { class: "field" }, el("label", {}, "Route notes"),
       el("input", { value: j.route || "", onchange: (e) => save({ route: e.target.value }) }),
@@ -817,7 +819,9 @@ function buildJourney(rerender) {
     if (!j.length) patch.length = "short";
     if (!j.destination) patch.destination = `${fromD100(JOURNEY_PLACES)} — ${fromD100(JOURNEY_PURPOSE)}`;
     if (!j.vehicle) {
-      const base = pick(VEHICLES);
+      // A road trip, rolled: a motor vehicle that drives on roads. Boats, aircraft, horses and
+      // bicycles stay choosable by hand, never handed out by the dice.
+      const base = pick(VEHICLES.filter((v) => ROAD_VEHICLES.includes(v.id)));
       const trait = rollTrait();
       Object.assign(patch, { vehicle: { ...base, label: base.name, traits: [trait], ...applyTrait(base, trait) },
         fuel: Math.round(FUEL.tankGallons * FUEL.startingFraction), hull: null, maneuverability: null, componentHits: 0, chase: null });

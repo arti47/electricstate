@@ -113,7 +113,7 @@ module.exports = {
     for (const p of ps) await ctx.act(p, "takes a ready-made Traveler", () => F.addPregen(ctx, p));
     if (ps.length > 1) await ctx.act(ps[0], "rolls starting Tension", () => F.startingTension(ctx, ps[0]));
     // Seat one: past the setup ladder (destination, Journey) by pressing what Play lights.
-    await ctx.act(ps[0], "sets out", () => F.litWalk(ctx, ps[0], 40));
+    await ctx.act(ps[0], "sets out", () => F.setOut(ctx, ps[0]));
   },
 
   async playSession(ctx, si) {
