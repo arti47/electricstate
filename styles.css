@@ -2297,6 +2297,8 @@ html:not([data-route="session"]) .hclock { display: none; }
 .drawer-title { font: 600 1rem/1 var(--font-head); letter-spacing: .08em; text-transform: uppercase; flex: none; }
 .drawer-sub { flex: 1; min-width: 0; text-align: right; color: var(--ink-faint); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drawer[open] > :not(summary) { margin-left: 16px; margin-right: 16px; }
+/* A full-width button inside the drawer's side margins: 100% + 32px pushed the page sideways. */
+.drawer[open] > .btn-block { width: calc(100% - 32px); }
 .drawer[open] > :last-child { margin-bottom: 16px; }
 .drawer[open] > summary { border-bottom: 1px solid var(--line-soft); margin-bottom: 12px; }
 .vital-grid { grid-template-columns: 1fr; }

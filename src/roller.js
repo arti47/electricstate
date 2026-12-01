@@ -620,7 +620,7 @@ function resultCard(ch, pool, legality, rerender) {
     const hit = total > 0 && pending.targetId;
     actions.append(r.applied
       ? el("button", { class: "btn", disabled: true }, "Damage applied")
-      : el("button", { class: "btn" + (hit ? " btn-primary" : ""), onclick: () => damageDialog(ch, rerender) }, "Apply damage"));
+      : el("button", { class: "btn" + (hit ? " btn-primary" : ""), "data-bot": "roll-apply", "data-bot-lit": hit ? "1" : null, onclick: () => damageDialog(ch, rerender) }, "Apply damage"));
   }
   card.append(actions);
   return card;
@@ -922,10 +922,12 @@ export async function rallyDialog(target, onDone) {
 }
 
 // ================================================================ damage flow
-export async function damageDialog(ch, onDone, { amount: preset = null } = {}) {
-  const combatTarget = pending?.targetId ? findCombatant(pending.targetId) : null;
+export async function damageDialog(ch, onDone, { amount: preset = null, self = false } = {}) {
+  // From the sheet (`self`), the one hurt is that Traveler — never the target an attack in the
+  // dice tray happens to be aimed at, and never with that attack's damage as the default.
+  const combatTarget = !self && pending?.targetId ? findCombatant(pending.targetId) : null;
   // Default to what this attack actually did: the weapon's damage plus every extra 6.
-  const sixes = pending?.result ? successes(pending.result) : 0;
+  const sixes = !self && pending?.result ? successes(pending.result) : 0;
   const amount = el("input", {
     type: "number", min: "0", "aria-label": "Damage", "data-bot": "damage-amount",
     value: String(preset ?? (sixes ? damageWithExtras(ch, pending.weaponId, sixes) : 1))
@@ -1287,6 +1289,9 @@ export function rollFor(id) {
 /** Tapping an attribute on the sheet: that Traveler's pool, built on that attribute. */
 export function rollAttr(id, attr) {
   rollFor(id);
+  // Talents picked for another attribute have no chip on this one: keeping them added dice
+  // nobody could see. Changing the attribute clears them, as the dice screen's own tiles do.
+  if (pending.attr !== attr) pending.talents = [];
   pending.attr = attr;
   pending.result = null;
 }

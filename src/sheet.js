@@ -301,7 +301,7 @@ function build(ch, rerender) {
       const [{ rollFor }, { openTray }] = await Promise.all([import("./roller.js"), import("./router.js")]);
       rollFor(ch.id); openTray();
     } }, "Roll dice"),
-    el("button", { class: "btn", "data-bot": "take-damage", onclick: async () => { const { damageDialog } = await import("./roller.js"); damageDialog(ch, rerender); } }, "Take damage"),
+    el("button", { class: "btn", "data-bot": "take-damage", onclick: async () => { const { damageDialog } = await import("./roller.js"); damageDialog(ch, rerender, { self: true }); } }, "Take damage"),
     el("button", { class: "btn", onclick: async () => { const { traumaticEventDialog } = await import("./roller.js"); await traumaticEventDialog(ch, rerender); } }, "Traumatic event"),
     ch.state.health === 0 || ch.state.hope === 0
       ? el("button", { class: "btn", onclick: async () => { const { rallyDialog } = await import("./roller.js"); await rallyDialog(ch, rerender); } }, "Rally")

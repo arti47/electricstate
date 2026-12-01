@@ -403,7 +403,9 @@ function combatantCard(combatant, c, rerender) {
         : null;
   card.append(el("div", { class: "btn-grid", style: "margin-top:8px" },
     turnAct,
-    el("button", { class: "btn" + (isUp && !turnAct ? " btn-primary" : ""), onclick: () => update({ acted: true }) }, "Turn spent"),
+    // With nobody standing on the other side, "Add who you are fighting" or "End the fight" is
+    // the lit button: lighting Turn spent as well sent the round loop spinning with no one to fight.
+    el("button", { class: "btn" + (isUp && !turnAct && c.combatants.some((x) => x.side !== "travelers" && (x.health ?? 1) > 0) ? " btn-primary" : ""), onclick: () => update({ acted: true }) }, "Turn spent"),
     el("button", {
       class: "btn", onclick: async () => {
         // The tray rolls over the fight, so the tracker stays where it was.

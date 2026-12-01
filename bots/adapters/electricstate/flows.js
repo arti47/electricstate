@@ -262,6 +262,10 @@ async function litWalk(ctx, bot, budget = 30) {
     if (await ctx.page.$(".modal-backdrop")) { await confirm(ctx, 1); continue; }
     if (await ctx.screen.has("roll-go")) {
       if (!(await ctx.screen.has("roll-result"))) { await rollHere(ctx, bot, { push: 0.2, gear: 0 }); continue; }
+      // The dice have landed: a hit is applied (the lit Apply damage), otherwise the tray is done.
+      // "Roll again" is lit too, but pressing it forever is a bot loop, not play.
+      if (await ctx.screen.has("roll-apply", { lit: "1" })) { await ctx.screen.tap("roll-apply", { where: { lit: "1" } }); await wait(ctx, 200); await confirm(ctx, 4); continue; }
+      if (await ctx.screen.has("tray-done")) { await ctx.screen.tap("tray-done"); await wait(ctx, 200); continue; }
     }
     const r = await route(ctx);
     if (r === "session" && i > 0) return true;
@@ -269,7 +273,10 @@ async function litWalk(ctx, bot, budget = 30) {
       if (r === "session") return true;
       await go(ctx, "#/session"); return true;
     }
+    const lit = (await ctx.screen.all("lit")).pop();
+    ctx.log(bot, `presses "${(lit?.text || "").slice(0, 40)}" on ${r}`);
     await ctx.screen.tap("lit"); await wait(ctx, 220);
+    if (/^Attack/.test(lit?.text || "")) await ctx.screen.waitFor("roll-go", null, 1000);   // the tray opens a beat later
   }
   await go(ctx, "#/session");
   return false;
@@ -287,6 +294,9 @@ async function beat(ctx, bot) {
   const style = ctx.style(bot);
   const pick = style === "chaos" && ctx.rng.chance(0.4) ? choices[Math.floor(ctx.rng.next() * choices.length)] : lit;
   ctx.log(bot, `chooses "${pick.text}"`);
+  // A fight that is still on after many beats is a dead end, whoever is to blame.
+  ctx.mem.fightBeats = pick.act === "#/combat" ? (ctx.mem.fightBeats || 0) + 1 : 0;
+  if (ctx.mem.fightBeats === 12) await ctx.find("stall", "A fight has run through 12 beats without ending", "", bot);
   await ctx.screen.tap("beat-choice", { where: { beat: pick.beat, act: pick.act } });
   await wait(ctx, 260);
   if (await ctx.screen.has("roll-go")) { await rollHere(ctx, bot, { push: style === "cautious" ? 0.1 : 0.4 }); await dismiss(ctx); return; }

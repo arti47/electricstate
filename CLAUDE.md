@@ -791,3 +791,11 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     Electric State" while the header showed it — Bliss ≥ current Hope holds at 0 ≥ 0.
   - Container note: the npm registry is unreachable here, so the engine was installed from a
     packed clone into `node_modules/play-bots` by hand; on a normal machine `npm install` does it.
+  - **First full campaign (7 modes × 3 sessions) found four app bugs, all fixed:** tapping an
+    attribute on the sheet kept talents chosen for another attribute as invisible dice
+    (`rollAttr` clears them on an attribute change); the sheet's **Take damage** hit whatever an
+    attack in the tray was aimed at (`damageDialog(ch, …, { self: true })`); **Turn spent** stayed
+    lit with nobody standing on the other side, so the round loop spun (rounds reached 293); an
+    open drawer's `.btn-block` overflowed the page by 15px. Bot fix with it: in the tray the walk
+    presses the lit **Apply damage** (`roll-apply`) or **Done** (`tray-done`), never Roll again
+    forever, and 12 beats of one fight is reported as a stall.
