@@ -56,8 +56,9 @@ function partyCard() {
   const chars = listCharacters();
   const card = el("div", { class: "card" }, el("h3", {}, "The party"));
   if (!chars.length) {
-    card.append(el("p", { class: "faint" }, "No Travelers yet. This panel watches each Traveler's Bliss against that same Traveler's Hope during play."),
-      el("a", { class: "btn", href: "#/create" }, "Create a Traveler"));
+    // Players keep their Travelers on their own phones; a GM adds one here only to watch it.
+    card.append(el("p", { class: "faint" }, "Your players keep their Travelers on their own phones. Add one here only if you want this panel to watch that Traveler's Bliss against Hope during play."),
+      el("a", { class: "btn", href: "#/create" }, "Add a Traveler to watch"));
     return card;
   }
   for (const c of chars) {
@@ -130,7 +131,9 @@ function stopBuilder(rerender) {
         : null));
   }
 
-  card.append(el("button", { class: "btn btn-block", style: "margin-top:8px", onclick: () => newStop(rerender) }, "Roll up a Stop"));
+  // With no Stop in play the pinned bar already offers this; here it is for rolling another.
+  const live = list.find((x) => x.id === activeId);
+  if (live && !live.resolved) card.append(el("button", { class: "btn btn-block", style: "margin-top:8px", onclick: () => newStop(rerender) }, "Roll up another Stop"));
   card.append(el("p", { class: "faint" }, COUNTDOWN_PRINCIPLE));
   card.append(el("p", { class: "faint" }, `A Stop is worth ${SESSIONS_PER_STOP[0]} to ${SESSIONS_PER_STOP[1]} sessions of play.`));
   return card;
@@ -205,6 +208,7 @@ function tablesCard() {
   }, icon(TABLE_ICON[label] || "dice", { size: 18 }), label);
 
   const card = el("div", { class: "card" }, el("h3", {}, "Roll a table"),
+    el("p", { class: "faint" }, "Each button rolls one of the book's tables and puts the result on the slip below."),
     el("div", { class: "chip-row" },
       roll("Blocker", () => d66Pick(BLOCKERS)),
       roll("Need", () => d6Pick(NEEDS)),

@@ -3042,3 +3042,6 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
   html[data-route="time"] .actionbar .pool { display: none; }
   .jtools .icon { display: none; }
 }
+
+/* Sweep S24: the GM's table buttons are real targets. */
+.table-chip { min-height: var(--tap); }

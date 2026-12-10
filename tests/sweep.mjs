@@ -358,6 +358,21 @@ await t("S22", "in the light theme every tab label on Play is readable on its ba
   expect(ratios.length && !low.length, `tab labels below 4.5:1 — ${low.map(([n, r]) => `${n} ${r.toFixed(2)}`).join(", ")}`);
 });
 
+// ---------------------------------------------------------------- S23, S24
+await t("S23", "the GM screen offers Roll up a Stop once, and says what adding a Traveler is for", { seed: "fresh", route: "gm" }, async ({ page, tap, visibleText }) => {
+  for (let round = 1; round <= 2; round++) {
+    const rollers = await page.getByRole("button", { name: /^Roll up (a|another) Stop$/ }).filter({ visible: true }).count();
+    expect(rollers === 1, `round ${round}: ${rollers} buttons roll up a Stop`);
+    if (round === 1) { await tap(/^Roll up a Stop$/); await tap(/^Save$/); await tap(/^Blocker resolved$/).catch(() => {}); }
+  }
+  expect(/players keep their Travelers on their own phones/i.test(await visibleText("#screen")), "the party card tells a GM to create Travelers without saying why");
+});
+await t("S24", "the GM's table buttons say what they do and are 44px tall", { seed: "fresh", route: "gm" }, async ({ page, visibleText }) => {
+  expect(/Each button rolls one of the book's tables/.test(await visibleText("#screen")), "nothing says what the table buttons do");
+  const small = await page.getByRole("button", { name: /^(Blocker|Need|Quirk|Kicker)$/ }).evaluateAll((bs) => bs.filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.innerText.trim()));
+  expect(!small.length, `table buttons under 44px: ${small}`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
