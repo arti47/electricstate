@@ -97,7 +97,7 @@ export function buildJournal(rerender, state, beat, j) {
     showCard ? el("p", { class: "beat-card-line" }, state.card.line) : null,
     rolledNow ? el("p", { class: "roll-echo" }, el("strong", {}, lastRoll.label || "Roll"), " ", lastRoll.outcome || "", " — say what it looked like, then press on.") : null,
     beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
-    whoseTurn() ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null));
+    whoseTurn() && !getJourney()?.ended ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null));
 
   const grid = el("div", { class: "btn-grid dash-choices" });
   for (const c of choices) {

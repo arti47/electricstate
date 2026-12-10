@@ -574,7 +574,7 @@ function build(rerender) {
   }
   const dash = el("section", { class: "dashboard", "aria-label": "Dashboard" },
     beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
-    whoseTurn() ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null, echo, actions);
+    whoseTurn() && !getJourney()?.ended ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null, echo, actions);
 
   // Instruments: one gauge per Traveler, then the fuel. Tapping a gauge opens the sheet.
   const cast = listCharacters();
