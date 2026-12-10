@@ -232,6 +232,14 @@ function decorate(screenEl, path) {
     b.dataset.die = m ? m[1] : "";
     if (m) b.prepend(dieIcon(m[1]));
   }
+  // Every field has a name a screen reader can say: its .field label, or failing that its
+  // placeholder. Wired here once, so no screen can ship an "edit text, blank".
+  for (const f of screenEl.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([aria-label]):not([aria-labelledby]), textarea:not([aria-label]):not([aria-labelledby]), select:not([aria-label]):not([aria-labelledby])")) {
+    if (f.labels?.length) continue;
+    const own = f.closest(".field")?.querySelector(":scope > label");
+    const name = (own?.textContent || f.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim();
+    if (name) f.setAttribute("aria-label", name);
+  }
   // Selects open as sheets; number fields gain − and +.
   screenEl.querySelectorAll("select:not([data-picker])").forEach(enhanceSelect);
   screenEl.querySelectorAll('input[type="number"]:not([data-stepper])').forEach(enhanceNumber);

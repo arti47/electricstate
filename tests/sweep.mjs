@@ -211,6 +211,29 @@ await t("S11", "suggested talents can be told apart by what they say", { seed: "
   expect(new Set(lines).size === 3, `two suggested talents say the same thing: ${JSON.stringify(lines)}`);
 });
 
+// ---------------------------------------------------------------- S12
+/** Every visible text field on the screen, with the name a screen reader would say. */
+const fieldNames = (page) => page.evaluate(() => [...document.querySelectorAll("#screen input:not([type=checkbox]):not([type=radio]):not([type=hidden]), #screen textarea")]
+  .filter((e) => e.getClientRects().length)
+  .map((e) => (e.getAttribute("aria-label") || (e.labels && e.labels[0]?.textContent) || "").trim()));
+await t("S12", "every text field on creation and the Journey has a name", { seed: "fresh", route: "create" }, async ({ page, tap, go }) => {
+  await toTalents({ page, tap });
+  await page.locator("#screen .talent-tile").first().click(); await page.waitForTimeout(200);
+  const two = page.locator("#screen .talent-tile:not(.is-on)");
+  if (/2 talents/i.test(await page.locator(".actionbar").innerText())) { await two.first().click(); await page.waitForTimeout(200); }
+  await tap(/^Next$/);
+  for (const where of ["Who you are", "the Journey"]) {
+    if (where === "the Journey") await go("#/journey");
+    const names = await fieldNames(page);
+    expect(names.length && names.every(Boolean), `${where}: ${names.filter((n) => !n).length} of ${names.length} text fields have no name`);
+  }
+});
+await t("S12", "…and on a sheet", { route: "sheet/a1" }, async ({ page }) => {
+  await page.evaluate(() => document.querySelectorAll("#screen details").forEach((d) => { d.open = true; })); await page.waitForTimeout(300);
+  const names = await fieldNames(page);
+  expect(names.length && names.every(Boolean), `sheet: ${names.filter((n) => !n).length} of ${names.length} text fields have no name`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
