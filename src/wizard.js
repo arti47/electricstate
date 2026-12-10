@@ -281,7 +281,22 @@ export function describeTalent(t) {
   const e = t?.effect || {};   // an id the book does not list still renders
   if (e.kind === "dice") return `+${e.bonus} dice${e.attr ? ` to ${e.attr}` : ""}${e.when ? ` when ${e.when}` : ""}.`;
   if (e.kind === "stat") return `Maximum ${e.stat === "hopeMax" ? "Hope" : "Health"} +${e.value}.`;
-  return "Changes how a rule works — see the rules library.";
+  // A rule talent changes how something works rather than adding dice. Three of them side by
+  // side all saying "changes a rule" could not be told apart, so each names what it touches;
+  // the numbers stay in the rules library.
+  const RULE_LINE = {
+    unarmedDamage: "Your bare-handed hits hurt more.",
+    tensionBonusMultiplier: "Tension counts for more when it is in play.",
+    askGmOncePerSession: "Once a session, ask a question and get a straight answer.",
+    reduceTensionAlone: "Lets you settle Tension without the other person.",
+    stabilize: "Lets you stabilize someone who is dying.",
+    substituteAttribute: `Roll a different attribute${e.when ? ` when ${e.when}` : ""}.`,
+    blissEscapeRoll: "Gives you a way out when the network has you.",
+    deathRollDice: "Changes your death rolls in your favour.",
+    healRate: "Helps others heal faster while they rest.",
+    surgery: "Lets you operate on injuries that need surgery."
+  };
+  return `${RULE_LINE[e.rule] || "Changes how a rule works."} The rules library has the details.`;
 }
 
 // ----------------------------------------------------------------- step: identity

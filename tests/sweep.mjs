@@ -196,6 +196,21 @@ await t("S10", "the dice beside each talent read as a key, and the screen says s
   expect(/Roll D6 picks one: 1–2 the first, 3–4 the second, 5–6 the third/.test(await visibleText("#screen")), "nothing says what the dice beside the talents mean");
 });
 
+// ---------------------------------------------------------------- S11
+await t("S11", "suggested talents can be told apart by what they say", { seed: "fresh", route: "create" }, async ({ page, tap }) => {
+  // the Doctor's three suggestions are all rule talents — the case that read identically
+  await page.getByRole("button", { name: /^DOCTOR/i }).first().click(); await page.waitForTimeout(300);
+  await tap(/^Next$/); await tap(/^Roll four dice$/);
+  for (const attr of ["Strength", "Agility", "Wits", "Empathy"]) {
+    const sel = page.getByRole("combobox", { name: attr });
+    await sel.selectOption(await sel.evaluate((e) => [...e.options].find((o) => o.value)?.value)); await page.waitForTimeout(150);
+  }
+  await tap(/^Next$/);
+  const lines = await page.locator("#screen .talent-tile .faint").allInnerTexts();
+  expect(lines.length === 3, `expected three suggested talents, saw ${lines.length}`);
+  expect(new Set(lines).size === 3, `two suggested talents say the same thing: ${JSON.stringify(lines)}`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
