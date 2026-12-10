@@ -278,7 +278,12 @@ function syncHeader(path) {
   const hub = listCharacters().length ? "#/session" : "#/home";
   const back = $("#hdrBack");
   const atHub = `#/${path}` === hub || path === "session";
-  if (back) { back.hidden = atHub; back.setAttribute("href", hub); }
+  if (back) {
+    back.hidden = atHub; back.setAttribute("href", hub);
+    // Named for where it goes: before anyone exists there is no road to go back to.
+    const name = hub === "#/session" ? "Back to Play" : "Back to the start";
+    back.setAttribute("aria-label", name); back.setAttribute("title", name);
+  }
   document.documentElement.toggleAttribute("data-hub", atHub);
   const title = $("#hdrTitle");
   if (title) title.textContent = "";

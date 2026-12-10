@@ -139,6 +139,18 @@ await t("S6", "the first screen says what a GM and a Traveler are", { seed: "col
   expect(/Travelers — the people you play/i.test(text), "\"Travelers\" is used before it is explained");
 });
 
+// ---------------------------------------------------------------- S7
+await t("S7", "the header's back button is named for where it goes", { seed: "cold" }, async ({ page, tap }) => {
+  await tap(/^Just create a Traveler$/);
+  await tap(/^Back to the start$/);
+  expect(await page.evaluate(() => location.hash) === "#/home", "Back to the start did not go to the start");
+  await tap(/^Just create a Traveler$/);
+  await tap(/ready-made/); await tap(/^Play /);
+  await page.evaluate(() => { location.hash = "#/settings"; }); await page.waitForTimeout(600);
+  await tap(/^Back to Play$/);
+  expect(await page.evaluate(() => location.hash) === "#/session", "Back to Play did not go to Play");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
