@@ -531,9 +531,14 @@ function build(rerender) {
   const wrap = el("div", {},
     el("h1", {}, titles[step]),
     // The seven steps as a track: done, here, still to come.
-    el("ol", { class: "stepper-track", "aria-hidden": "true" },
-      ...STEPS.map((id, i) => el("li", { class: i < draft.step ? "is-done" : i === draft.step ? "is-here" : "" },
-        icon(STEP_ICON[id] || "info", { size: 16 })))),
+    // Each mark says which step it is, so the track reads as a list of the seven steps rather
+    // than seven unexplained icons.
+    el("ol", { class: "stepper-track", "aria-label": `Step ${draft.step + 1} of ${STEPS.length}: ${titles[step]}` },
+      ...STEPS.map((id, i) => el("li", {
+        class: i < draft.step ? "is-done" : i === draft.step ? "is-here" : "", title: titles[id],
+        "aria-current": i === draft.step ? "step" : null
+      }, icon(STEP_ICON[id] || "info", { size: 16 }),
+        el("span", { class: "sr-only" }, `${i + 1}. ${titles[id]}${i < draft.step ? " (done)" : i === draft.step ? " (you are here)" : ""}`)))),
     // Seven screens of choices from a game you may not have read. Say what the whole thing
     // is for, once, at the top of every step.
     explain("Seven screens make one Traveler. Nothing here is permanent and nothing has to be invented: every field has a roll button, so you can put the whole character together by tapping if you would rather find out who this Traveler is than decide it. If you want to start playing this minute, tap the ready-made Traveler button on the first screen instead — the book's four ready-made Travelers, complete."),

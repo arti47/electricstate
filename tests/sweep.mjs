@@ -166,6 +166,18 @@ await t("S8", "on Attributes only the roll is lit; the other method says what it
   expect(await page.getByRole("button", { name: /^Roll for them$/, pressed: true }).count() === 1, "the chosen method does not say it is chosen");
 });
 
+// ---------------------------------------------------------------- S9
+await t("S9", "the creation step track names its steps and says where you are", { seed: "fresh", route: "create" }, async ({ page, tap }) => {
+  for (const [n, title] of [[1, "Archetype"], [2, "Attributes"]]) {
+    const track = page.getByRole("list", { name: new RegExp(`^Step ${n} of 7: ${title}$`) });
+    expect(await track.count() === 1, `the step track does not say "Step ${n} of 7: ${title}"`);
+    const items = await track.getByRole("listitem").allInnerTexts();
+    expect(items.length === 7 && items.every((x) => /^\d\. \S/.test(x.trim())), `the seven steps are not named: ${JSON.stringify(items)}`);
+    expect((await track.locator("[aria-current=step]").innerText()).includes(title), "the track does not mark the current step");
+    if (n === 1) { await tap(/^Deal me one$/); await tap(/^Next$/); }
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
