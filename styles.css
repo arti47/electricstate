@@ -3021,8 +3021,11 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
   border: 1px solid var(--line); color: var(--ink); text-decoration: none; background: var(--bg-raised); }
 @media (min-width: 1100px) { .ref-row { display: none; } }
 
-/* Sweep S25: every header control, the home link and the dash lamps meet the 44px target. */
+/* Sweep S25: every header control, the home link and the dash lamps meet the 44px target.
+   The header trims 2px of padding top and bottom, so 44px controls keep it 56px tall and
+   nothing under it moves (probe-layout measures primaries against the fold). */
 .icon-btn { height: var(--tap); }
+.app-header { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
 .brand { min-height: var(--tap); }
 .explain.is-lead > summary { width: var(--tap); height: var(--tap); }
 @media (max-width: 1099px) { .explain.is-lead > summary { top: calc(env(safe-area-inset-top) + 6px); } }
