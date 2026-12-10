@@ -15,7 +15,7 @@ import { MINOR_ENCOUNTERS, CONVERSATION_SUBJECTS, NPC_PERSONALITY, NPC_EMOTION,
 import { ROUTE_FEATURES } from "../data-journey.js";
 import { FIRST_NAMES, SURNAMES } from "../data-names.js";
 import { SHIFT_NAMES, FUEL } from "../data.js";
-import { listCharacters, getJourney, saveJourney, noteEvent, getRollLog, addJournal } from "./store.js";
+import { listCharacters, getJourney, saveJourney, noteEvent, getRollLog, addJournal, getJournal, updateJournal } from "./store.js";
 import { journalMode, callback, syncChapters } from "./journal.js";
 import { buildJournal, tidy } from "./journal-view.js";
 import { makeStop, saveStop, activeStop, setActiveStop, advanceCountdown, resolveStop, leaveStop, listStops } from "./stops.js";
@@ -96,6 +96,22 @@ export function passTheWheel(step = 1) {
   const now = atTheWheel(j, living);
   const next = living[(living.findIndex((c) => c.id === now?.id) + step + living.length) % living.length];
   saveJourney({ ...j, driverId: next.id });
+  // The beat on the glass may say who is driving ("X is driving, out past…"). It is the present,
+  // so it follows the wheel — in the director and in its journal line, which are matched by
+  // text — and the record notes the change, so the story says when it happened.
+  if (now && next && now.id !== next.id) {
+    const was = `${now.name} is driving`, is = `${next.name} is driving`;
+    // The card shows director.now; the log and the journal keep the same sentence.
+    const d = director();
+    if (d.now?.includes(was)) {
+      const oldText = d.now, newText = oldText.replace(was, is);
+      write({ now: newText, log: d.log.map((x, i) => (i === 0 && x.text === oldText ? { ...x, text: newText } : x)) });
+      const line = [...getJournal()].reverse().find((e) => e.kind === "beat" && e.text === oldText);
+      if (line) updateJournal(line.id, { text: newText });
+    }
+    noteEvent("scene", `${next.name} takes the wheel.`);
+    if (journalMode()) addJournal({ kind: "consequence", text: `${next.name} takes the wheel.` });
+  }
   return next;
 }
 
@@ -603,7 +619,7 @@ function build(rerender) {
     // Swipe the windshield, or tap this, to hand the wheel to someone else.
     if (driver && cast.filter((c) => !c.state?.dead).length > 1) {
       dash.append(el("button", { class: "driver-swap", type: "button",
-        "aria-label": `${driver.name || "Unnamed"} is at the wheel — hand it on`,
+        "aria-label": `${driver.name || "Unnamed"} is at the wheel — tap to hand it on`,
         onclick: () => { const n = passTheWheel(1); if (n) showToast(`${n.name || "Unnamed"} takes the wheel.`); rerender(); } },
         icon("wheel", { size: 16 }), el("span", {}, `${(driver.name || "Unnamed").split(" ")[0]} at the wheel`), el("span", { class: "driver-swap-hint" }, "⇄")));
     }

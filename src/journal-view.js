@@ -65,9 +65,9 @@ export function buildJournal(rerender, state, beat, j) {
       el("button", { class: "knob", type: "button", "aria-label": "Kept people, places and threads", onclick: () => keptDialog(rerender) },
         icon("star", { size: 18 }), el("span", {}, "Kept")),
       driver && cast.filter((c) => !c.state?.dead).length > 1
-        ? el("button", { class: "knob driver-swap", type: "button", "aria-label": `${driver.name || "Unnamed"} is at the wheel — hand it on`,
+        ? el("button", { class: "knob driver-swap", type: "button", "aria-label": `${driver.name || "Unnamed"} is at the wheel — tap to hand it on`, title: "Tap to hand the wheel on",
             onclick: () => { const n = passTheWheel(1); if (n) showToast(`${n.name || "Unnamed"} takes the wheel.`); rerender(); } },
-            icon("wheel", { size: 18 }), el("span", {}, (driver.name || "Driver").split(" ")[0]))
+            icon("wheel", { size: 18 }), el("span", {}, `${(driver.name || "Driver").split(" ")[0]} ⇄`))
         : null));
   wrap.append(strip);
 

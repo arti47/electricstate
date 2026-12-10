@@ -451,6 +451,24 @@ await t("S32", "a stabilized Traveler who cannot come round alone is sent to be 
   throw new Error("twelve rallies and the Traveler is still down");
 });
 
+// ---------------------------------------------------------------- S33 (reported by the owner from a phone)
+await t("S33", "handing the wheel on changes who the opening says is driving, and the journal says so — both ways", {
+  route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" }
+}, async ({ page, tap, visibleText }) => {
+  if (await page.getByRole("button", { name: /^Start playing$/ }).count()) await tap(/^Start playing$/);
+  const present = () => visibleText(".jnow");
+  const first = (await present()).match(/(Audit (?:One|Two)) is driving/)?.[1];
+  expect(first, `the opening names no driver: ${(await present()).slice(0, 120)}`);
+  for (const next of first === "Audit One" ? ["Audit Two", "Audit One"] : ["Audit One", "Audit Two"]) {
+    await tap(/is at the wheel — tap to hand it on$/);
+    const now = await present();
+    expect(now.includes(`${next} is driving`), `after handing the wheel to ${next} the present still reads: ${now.slice(0, 120)}`);
+    expect((await visibleText("#screen")).includes(`${next} takes the wheel.`), `the journal does not record ${next} taking the wheel`);
+    const knob = await page.getByRole("button", { name: /is at the wheel/ }).first().innerText();
+    expect(knob.includes("⇄"), `the wheel knob does not show it hands the wheel on: "${knob}"`);
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
