@@ -425,6 +425,32 @@ await t("S31", "the sheet's ⋯ says what it holds, and opens it", { route: "she
   expect(/delete traveler/i.test(await visibleText(".modal-backdrop")), "Actions did not open the Traveler's actions");
 });
 
+// ---------------------------------------------------------------- S32 (found by the novice probe during verification)
+const sickDown = { ...SEEDS.mid, campaigns: { c1: { ...SEEDS.mid.campaigns.c1, characters: { ...SEEDS.mid.campaigns.c1.characters,
+  a1: { ...SEEDS.mid.campaigns.c1.characters.a1, state: { health: 0, hope: 3, bliss: 0, permanentBliss: 0, stabilized: true },
+    conditions: [{ id: "iw", name: "Infected wound", kind: "injury", heal: 5, healTotal: 5, effects: [{ rule: "disease" }] }] } } } } };
+await t("S32", "a stabilized Traveler who cannot come round alone is sent to be rallied, not to wait", {
+  seed: sickDown, route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" }
+}, async ({ page, tap, lit, go, W }) => {
+  await go("#/session");
+  if ((await lit("#screen")).some((l) => /start playing/i.test(l))) await tap(/^Start playing$/);
+  const playLit = await lit("#screen");
+  expect(!playLit.some((l) => /let time pass/i.test(l)), `Play sends a Traveler who cannot recover alone to wait: [${playLit}]`);
+  expect(playLit.some((l) => /see to audit one/i.test(l)), `Play does not point at the downed Traveler: [${playLit}]`);
+  await tap(/^See to Audit One$/);
+  for (let i = 0; i < 12; i++) {
+    const l = await lit("#screen");
+    expect(l.some((x) => /someone rallies/i.test(x)) && !l.some((x) => /let time pass/i.test(x)), `the sheet lights [${l}] instead of the rally`);
+    await tap(/^Someone rallies/);
+    for (let k = 0; k < 4 && await page.locator(".modal-backdrop").count(); k++) {
+      const b = page.locator(".modal-backdrop").last().locator(".btn-primary, button").filter({ visible: true }).first();
+      await b.click(); await W(400);
+    }
+    if (await page.evaluate(() => window.__game.read().characters.a1.state.health) > 0) return;
+  }
+  throw new Error("twelve rallies and the Traveler is still down");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

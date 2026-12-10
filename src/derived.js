@@ -23,6 +23,13 @@ export function maxHope(ch) {
 export const isSick = (ch) => (ch.conditions || []).some((c) =>
   c.kind === "disease" || (c.effects || []).some((e) => e.rule === "disease"));
 
+/**
+ * Whether a Traveler at 0 Health can come round alone as time passes: disease, hunger and
+ * cold block it (transcript :5449). Time, Play and the sheet all ask this one question, so
+ * none of them sends a player to wait for a recovery that cannot happen.
+ */
+export const canRallyAlone = (ch) => !isSick(ch) && !ch.state?.flags?.hungry && !ch.state?.flags?.cold;
+
 /** The Drone Pilot takes damage as a drone and never tracks Bliss (p.70). */
 export const isDronePilot = (ch) => ch.archetype === DRONE_PILOT_RULES.archetype;
 /** "hull" for a Drone Pilot: no death rolls, no flesh injuries — disconnection and repair. */

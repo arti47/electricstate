@@ -3,7 +3,7 @@
 import { el, d6, uid, rollDice, countSixes, clamp } from "./core.js";
 import { RECOVERY, BLISS, ADVANCEMENT, SHIFT_NAMES, SHIFTS_PER_DAY, TIME_UNITS, ATTRIBUTES,
          ARCHETYPES, TALENTS, TENSION, HAZARD_RULES } from "../data.js";
-import { maxHealth, maxHope, tracksBliss, needsFood, healsByResting, harm, isSick } from "./derived.js";
+import { maxHealth, maxHope, tracksBliss, needsFood, healsByResting, harm, isSick, canRallyAlone } from "./derived.js";
 import { listCharacters, saveCharacter, getJourney, saveJourney, logRoll, noteEvent, getSessionLog,
          clearSessionLog, snapshot, undoLast, canUndo, getRollLog } from "./store.js";
 import { talent as findTalent } from "./rules.js";
@@ -67,7 +67,7 @@ export function advanceTime(unit, options = {}) {
     // made of Stretches, so it rallies too. Not a drone's Hull: that needs repairing.
     let rallied = false;
     // …unless something blocks recovery, like disease or hunger (transcript :5449).
-    const noRecovery = isSick(ch) || ch.state.flags.hungry || ch.state.flags.cold;
+    const noRecovery = !canRallyAlone(ch);
     if (ch.state.health === 0 && !ch.state.dead && healsByResting(ch) && !noRecovery) {
       rallied = true;
       ch.state.health = 1;

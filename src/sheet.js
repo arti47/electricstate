@@ -3,7 +3,7 @@ import { $, el, clamp, die } from "./core.js";
 import { ATTRIBUTES, ARCHETYPES, NEUROCASTERS, TENSION } from "../data.js";
 import { GEAR, SURGERY, SERVICES } from "../data-tables.js";
 import { BODY_ARMOR } from "../data.js";
-import { maxHealth, maxHope, isDronePilot, tracksBliss, usesCash } from "./derived.js";
+import { maxHealth, maxHope, isDronePilot, tracksBliss, usesCash, canRallyAlone } from "./derived.js";
 import { getCharacter, saveCharacter, deleteCharacter, listCharacters, getJourney } from "./store.js";
 import { talent as findTalent, rule, service } from "./rules.js";
 import { describeTalent } from "./wizard.js";
@@ -306,7 +306,9 @@ function build(ch, rerender) {
   const dead = !!ch.state?.dead;
   const out = dead || ch.state?.hope === 0 || ((ch.state?.health ?? 1) === 0 && !isDronePilot(ch));
   if (fighting) wrap.append(el("a", { class: "btn btn-primary btn-block", href: "#/combat", style: "margin-bottom:8px" }, "Back to the fight"));
-  else if (out && !dying) wrap.append(dead
+  // Stabilized but unable to come round alone: the lit button is someone rallying (on the note).
+  const needsHelp = !dead && (ch.state?.health ?? 1) === 0 && !isDronePilot(ch) && !canRallyAlone(ch);
+  if (!fighting && out && !dying && !needsHelp) wrap.append(dead
     ? el("a", { class: "btn btn-primary btn-block", href: "#/session", style: "margin-bottom:8px" }, "Back to Play")
     : el("a", { class: "btn btn-primary btn-block", href: "#/time", style: "margin-bottom:8px" }, "Let time pass"));
   wrap.append(el("div", { class: "btn-grid" },
@@ -434,7 +436,9 @@ function statusNotes(ch, hMax, pMax, rerender) {
         : null,
       action === "death" || action === "rally"
         ? el("button", {
-            class: "btn btn-block", style: "margin-top:8px",
+            // lit when waiting cannot bring this Traveler round: someone has to
+            class: "btn btn-block" + (action === "rally" && ch.state.health === 0 && !ch.state.dead && !canRallyAlone(ch) && !getJourney()?.combat?.active ? " btn-primary" : ""),
+            style: "margin-top:8px",
             onclick: async () => {
               const { rallyDialog } = await import("./roller.js");
               await rallyDialog(ch, rerender);

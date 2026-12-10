@@ -29,7 +29,7 @@ import { advanceTime } from "./lifecycle.js";
 import { showToast, explain, modal, diceRow, haptic } from "./ui.js";
 import { sceneBand } from "./scene.js";
 import { portrait, playingCard, gauge, windshieldFrame, fuelDial } from "./graphics.js";
-import { maxHealth, maxHope, tracksBliss, isDronePilot } from "./derived.js";
+import { maxHealth, maxHope, tracksBliss, isDronePilot, canRallyAlone } from "./derived.js";
 import { icon } from "./icons.js";
 
 /** Which picture each beat gets: the road at first light, a stop, trouble, nightfall. */
@@ -514,7 +514,9 @@ export function settleChoices(state, beat, lastRoll, j) {
   const down = listCharacters().find((c) => !c.state?.dead && (c.state?.health ?? 1) === 0);
   if (down && ["opening", "road", "wrap", "encounter", "crisis"].includes(beat.id)) {
     // Dying: the death rolls are on the sheet. Stabilized: time lets ${down.name} rally alone.
-    const dyingNow = !down.state?.stabilized && !isDronePilot(down);
+    // …and if something stops a lone recovery (disease, hunger, cold), waiting does nothing:
+    // the sheet, where someone else can rally the downed Traveler, is the way on.
+    const dyingNow = (!down.state?.stabilized || !canRallyAlone(down)) && !isDronePilot(down);
     choices = [dyingNow ? { label: `See to ${down.name}`, href: `#/sheet/${down.id}`, primary: true }
       : { label: `Let time pass while ${down.name} comes round`, href: "#/time", primary: true },
       ...choices.map((c) => ({ ...c, primary: false }))];
