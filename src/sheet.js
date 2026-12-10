@@ -79,7 +79,12 @@ export function renderVitals(ch, { onSwitch = null } = {}) {
       blissBar(bliss, perm, hope, pMax), "bliss"));
   }
   if (usesCash(ch)) tiles.push(tile("Cash", `$${ch.inventory?.cash ?? 0}`, "", icon("cash", { size: 16 })));
-  if (journey?.vehicle) tiles.push(tile("Fuel", `${journey.fuel ?? 0}g`, (journey.fuel ?? 0) <= 2 ? "is-danger" : "", icon("fuel", { size: 16 })));
+  if (journey?.vehicle) {
+    // The number rolls; the unit is plain words beside it ("5g" read as a typo).
+    const fuel = tile("Fuel", `${journey.fuel ?? 0}`, (journey.fuel ?? 0) <= 2 ? "is-danger" : "", icon("fuel", { size: 16 }));
+    fuel.querySelector(".vital-value")?.append(el("small", { class: "vital-unit" }, " gal"));
+    tiles.push(fuel);
+  }
 
   host.replaceChildren(...[switcher(ch, onSwitch), ...tiles].filter(Boolean));
   host.hidden = false;
