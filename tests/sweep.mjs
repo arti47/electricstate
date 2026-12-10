@@ -303,7 +303,7 @@ await t("S27", "fuel is shown in gallons, not \"g\"", { route: "session" }, asyn
   expect(/\bgal\b/i.test(text), `the fuel tile reads "${text}" — no unit a person can read`);
 });
 await t("S29", "a finished Journey does not say whose move it is", { seed: withJourney({ ended: true }), route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" } }, async ({ visibleText }) => {
-  expect(!/'s move\./.test(await visibleText("#screen")), "the finished Journey still names whose move it is");
+  expect(!/'s move\./i.test(await visibleText("#screen")), "the finished Journey still names whose move it is");
 });
 await t("S30", "the tutorial's links say what each does", { seed: "fresh", route: "tutorial" }, async ({ page, named }) => {
   await page.getByText(/^1 · Make a Traveler$/i).first().click(); await page.waitForTimeout(300);

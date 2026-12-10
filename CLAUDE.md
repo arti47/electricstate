@@ -866,3 +866,28 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     (`#/time`); dead → **Back to Play**. Time lights **Back to Play** once a boundary has been
     crossed on this visit (`crossedHere`, view-only, cleared on hashchange). The novice walk
     looped on both screens.
+- **First-user sweep 2026-12-10 (`docs/sweep-2026-12-10.md`, 30 fixed, 2 rule questions open).**
+  A label-only driver (controls found by visible label or accessible name, never by selector)
+  walked every journey twice at 390×844, then the key screens at 320, tablet, desktop, light
+  and forced colours. Each fix is pinned in `tests/sweep.mjs` (in `npm test`, alone as
+  `npm run sweep`, `--only S3,S4` for a subset), and every test was proven red with its fix
+  reverted. What changed, and the conventions it leaves:
+  - **The tray's way out is Done.** After a result in the tray the result card lights **Done**
+    (closes the tray); New roll is plain; the bar no longer offers a second "Roll again". The
+    header's close button is named "Done", like its label (WCAG 2.5.3).
+  - **Creation survives a reload:** the draft is kept at `electricState.v1.draft`, keyed to the
+    campaign, and dropped when a Traveler is made or a ready-made is chosen.
+  - **One way to start a Journey:** `startAnotherJourney()` in `screens.js`; Play's finished
+    Journey links to `#/settings/new-journey`, which runs it. A blank name becomes "Journey N".
+  - **The router names every field** (decorate pass): an unnamed input/textarea/select takes
+    its `.field > label` text or its placeholder as `aria-label`. Write fields with a label.
+  - **The reference pages link to each other** on phones (`.ref-row`, built from
+    `SUBNAV.rules`, hidden at ≥1100px where the rail has them).
+  - Header back button: "Back to Play" / "Back to the start", never "Back to the road".
+    Clock: "Journey day N". `moreMenu(items, label, { text })` puts a word beside the ⋯.
+  - Paper scopes (`.manual`, dossier) set `--on-danger: #fff` with their dark rust.
+  - Under 360px: the slim dash puts its lamps on a second row (spacer 128px), the visor
+    starts left with no gaps, Time's bar drops its shift label, the helper row drops icons.
+  - Rule talents describe what they touch (`describeTalent`, `RULE_LINE`), in the app's own
+    words; the numbers stay in the rules library.
+  - Open for the owner: Q1 (ready-made Travelers start with $0), Q2 (solo with one Traveler).
