@@ -234,6 +234,27 @@ await t("S12", "…and on a sheet", { route: "sheet/a1" }, async ({ page }) => {
   expect(names.length && names.every(Boolean), `sheet: ${names.filter((n) => !n).length} of ${names.length} text fields have no name`);
 });
 
+// ---------------------------------------------------------------- S14, S15
+const downed = { ...SEEDS.mid, campaigns: { c1: { ...SEEDS.mid.campaigns.c1, characters: { ...SEEDS.mid.campaigns.c1.characters,
+  a1: { ...SEEDS.mid.campaigns.c1.characters.a1, state: { health: 0, hope: 3, bliss: 0, permanentBliss: 0 } } } } } };
+await t("S14", "a downed Traveler's sheet offers each way out once", { seed: downed, route: "sheet/a1" }, async ({ page }) => {
+  const labels = await page.evaluate(() => [...document.querySelectorAll("#screen button")].filter((e) => e.getClientRects().length).map((e) => e.innerText.trim()));
+  const death = labels.filter((l) => /death/i.test(l)), rally = labels.filter((l) => /rall/i.test(l));
+  expect(death.length === 1, `death roll offered ${death.length} times: ${death}`);
+  expect(rally.length === 1, `rally offered ${rally.length} times: ${rally}`);
+});
+/** Contrast of a control's text against its own fill, as a person sees it. */
+const contrastOf = (page, name) => page.getByRole("button", { name }).first().evaluate((e) => {
+  const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+  const L = (c) => { const v = rgb(c).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+  const s = getComputedStyle(e); const a = L(s.color), b = L(s.backgroundColor);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+});
+await t("S15", "Roll for death is readable: its text clears 4.5:1 on its red", { seed: downed, route: "sheet/a1" }, async ({ page }) => {
+  const r = await contrastOf(page, /^Roll for death$/);
+  expect(r >= 4.5, `Roll for death text contrast is ${r.toFixed(2)}:1`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

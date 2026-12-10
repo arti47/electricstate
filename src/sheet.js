@@ -313,11 +313,11 @@ function build(ch, rerender) {
     } }, "Roll dice"),
     el("button", { class: "btn", "data-bot": "take-damage", onclick: async () => { const { damageDialog } = await import("./roller.js"); damageDialog(ch, rerender, { self: true }); } }, "Take damage"),
     el("button", { class: "btn", onclick: async () => { const { traumaticEventDialog } = await import("./roller.js"); await traumaticEventDialog(ch, rerender); } }, "Traumatic event"),
-    ch.state.health === 0 || ch.state.hope === 0
+    // The status note above already carries Roll for death and the rally for anyone at 0
+    // Health or 0 Hope; a second copy here was two buttons for one job. Only a Drone Pilot
+    // at Hull 0 (whose note is about repairs) needs the rally offered here.
+    ch.state.health === 0 && isDronePilot(ch) && ch.state.hope > 0
       ? el("button", { class: "btn", onclick: async () => { const { rallyDialog } = await import("./roller.js"); await rallyDialog(ch, rerender); } }, "Rally")
-      : null,
-    ch.state.health === 0 && !ch.state.stabilized && !ch.state.dead && !isDronePilot(ch)
-      ? el("button", { class: "btn btn-danger", onclick: async () => { const { deathRollDialog } = await import("./roller.js"); await deathRollDialog(ch); rerender(); } }, "Death roll")
       : null));
 
   // --- drawers: one line each until opened. A drawer that needs you opens by itself.
