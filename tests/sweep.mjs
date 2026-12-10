@@ -85,6 +85,33 @@ await t("S2", "a half-made Traveler survives a reload, and a finished one leaves
   expect(/archetype/i.test(await visibleText("#hdrTitle")) && !(await visibleText("#screen")).includes("✓ Chosen"), "a finished Traveler's draft came back for the next one");
 });
 
+// ---------------------------------------------------------------- S3
+const journeys = (page) => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("electricState.v1")).campaigns).map((c) => c.name));
+await t("S3", "Save with the name left blank still starts a Journey, and says so — twice over", { route: "settings" }, async ({ page, tap, go, visibleText }) => {
+  const before = await journeys(page);
+  for (let i = 1; i <= 2; i++) {
+    await go("#/settings");
+    await tap(/^Start another Journey$/);
+    await tap(/^Save$/);
+    const now = await journeys(page);
+    expect(now.length === before.length + i, `blank Save #${i}: ${now.length} Journeys, expected ${before.length + i}`);
+    expect(/started/i.test(await visibleText(".toast-host, #toasts, body")), `blank Save #${i}: nothing said it worked`);
+  }
+  const names = await journeys(page);
+  expect(new Set(names).size === names.length, `the new Journeys share a name: ${names}`);
+});
+
+// ---------------------------------------------------------------- S4
+await t("S4", "a finished Journey's Start another Journey starts one, not a trip to Settings", {
+  seed: { ...SEEDS.mid, campaigns: { c1: { ...SEEDS.mid.campaigns.c1, journey: { ...SEEDS.mid.campaigns.c1.journey, ended: true } } } }, route: "session"
+}, async ({ page, tap, visibleText }) => {
+  await tap(/^Start another Journey$/);
+  expect(/new journey/i.test(await visibleText(".modal-backdrop")), `the button led to ${await page.evaluate(() => location.hash)} without asking for the new Journey`);
+  await tap(/^Save$/);
+  expect((await journeys(page)).length === 2, "no second Journey was started");
+  expect(await page.evaluate(() => location.hash) === "#/home", "the new Journey did not open on its first screen");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

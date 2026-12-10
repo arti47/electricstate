@@ -65,7 +65,7 @@ export function whatNow({ chars = [], journey = null, stop = null, stops = [], c
   if (journey.ended) {
     return step("journey-over", "done", "That Journey is finished",
       "Keep it as a record. A new Journey starts clean — new Travelers, new road, same app.",
-      [{ label: "Start another Journey", href: "#/settings", primary: true },
+      [{ label: "Start another Journey", href: "#/settings/new-journey", primary: true },
        { label: "Read the roll log", href: "#/log" }]);
   }
 

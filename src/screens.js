@@ -392,7 +392,26 @@ export function rollLogScreen() {
 const TOGGLE_ICON = { solo: "traveler", gmScreen: "mask", manualDice: "dice", mentalTrauma: "heart",
   keepAwake: "flashlight", sound: "radio", hideGmContent: "info" };
 
-export function settingsScreen() {
+/**
+ * The one way a new Journey starts — from Settings, or from Play once a Journey is over
+ * (which arrives as #/settings/new-journey). A blank name is a name too: the Journey gets a
+ * number, rather than the dialog closing on nothing.
+ */
+export async function startAnotherJourney() {
+  const typed = await promptModal("New Journey", { label: "Name it (or leave it blank)", value: "" });
+  if (typed === undefined) return false;
+  const name = typed || `Journey ${listCampaigns().length + 1}`;
+  createCampaign(name); clearTransientScreens();
+  showToast(`${name} started.`);
+  location.hash = "#/home";
+  return true;
+}
+
+export function settingsScreen(param) {
+  if (param === "new-journey") {
+    history.replaceState(null, "", "#/settings");
+    requestAnimationFrame(() => startAnotherJourney());
+  }
   const wrap = el("div", {}, el("h1", {}, "Settings"));
   wrap.append(explain("Optional surfaces stay switched off until wanted, so the app stays small for a player at a table. Everything is stored on this device only — export a backup before clearing your browser data."));
   wrap.append(el("a", { class: "btn btn-block", href: "#/tutorial", style: "margin-bottom:12px" }, "Tutorial"));
@@ -520,16 +539,7 @@ function campaignCard() {
           }, "Delete") : null))));
   }
 
-  card.append(el("button", {
-    class: "btn btn-block", style: "margin-top:8px",
-    onclick: async () => {
-      const name = await promptModal("New Journey", { label: "Name it", value: "" });
-      if (!name) return;
-      createCampaign(name); clearTransientScreens();
-      showToast(`${name} started.`);
-      location.hash = "#/home";
-    }
-  }, "Start another Journey"));
+  card.append(el("button", { class: "btn btn-block", style: "margin-top:8px", onclick: startAnotherJourney }, "Start another Journey"));
 
   if (canUndo()) {
     card.append(el("button", {
