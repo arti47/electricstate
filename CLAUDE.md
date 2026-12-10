@@ -884,7 +884,8 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
   - **The reference pages link to each other** on phones (`.ref-row`, built from
     `SUBNAV.rules`, hidden at ≥1100px where the rail has them).
   - Header back button: "Back to Play" / "Back to the start", never "Back to the road".
-    Clock: "Journey day N". `moreMenu(items, label, { text })` puts a word beside the ⋯.
+    The header clock calls the "Day" Shift "Daytime" (it read "Day / Day 1"); Time's own
+    clock says "Journey day N". `moreMenu(items, label, { text })` puts a word beside the ⋯.
   - Paper scopes (`.manual`, dossier) set `--on-danger: #fff` with their dark rust.
   - Under 360px: the slim dash puts its lamps on a second row (spacer 128px), the visor
     starts left with no gaps, Time's bar drops its shift label, the helper row drops icons.

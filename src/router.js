@@ -169,7 +169,9 @@ const sceneNow = (path) => {
   const key = `${shift}|${day}`;
   if (clock.dataset.key !== key) {
     clock.dataset.key = key;
-    clock.replaceChildren(shiftDial(SHIFT_NAMES, shift, day), el("span", {}, shift, el("small", {}, `Journey day ${day}`)));
+    // The Shift called "Day" over "Day 2" read as a stutter; the header has no room for
+    // "Journey day", so that one Shift is said as Daytime here.
+    clock.replaceChildren(shiftDial(SHIFT_NAMES, shift, day), el("span", {}, shift === "Day" ? "Daytime" : shift, el("small", {}, `Day ${day}`)));
     clock.setAttribute("aria-label", `${shift}, day ${day} — Time`);
   }
   clock.hidden = false;

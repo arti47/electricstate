@@ -291,13 +291,17 @@ await t("S18", "from the Reference tab a phone can reach the book, the session g
 
 // ---------------------------------------------------------------- S19, S20, S27, S29, S30 (wording)
 const withJourney = (patch) => ({ ...SEEDS.mid, campaigns: { c1: { ...SEEDS.mid.campaigns.c1, journey: { ...SEEDS.mid.campaigns.c1.journey, ...patch } } } });
-await t("S19", "the clock never reads \"Day / Day 1\" — the date says it is the Journey's day", { seed: withJourney({ shift: "Day", day: 1 }), route: "session" }, async ({ visibleText, go }) => {
+await t("S19", "the clock never reads \"Day / Day 1\", and leaves the title whole", { seed: withJourney({ shift: "Day", day: 1 }), route: "session" }, async ({ page, visibleText, go }) => {
   for (const where of ["#/session", "#/time"]) {
     await go(where);
     const text = (await visibleText("body")).toLowerCase();
     expect(!/\bday\s+day 1\b/.test(text), `${where}: the clock reads "Day … Day 1"`);
-    expect(/journey day 1/.test(text), `${where}: the date does not say it is the Journey's day`);
+    expect(/day 1/.test(text), `${where}: the date is missing`);
   }
+  // …and the header clock leaves the screen's own title whole
+  await go("#/sheet/a1");
+  const cut = await page.evaluate(() => { const t = document.querySelector("#hdrTitle"); return t && t.scrollWidth > t.clientWidth + 1 ? t.innerText : ""; });
+  expect(!cut, `the header title is cut off beside the clock: "${cut}"`);
 });
 await t("S20", "Settings names the third way to play in full", { route: "settings" }, async ({ named }) => {
   expect(await named("button", /^Someone else is GM$/), "the third How you play option does not say what it means");
