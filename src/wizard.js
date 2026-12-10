@@ -26,7 +26,10 @@ let draft = null;
 // page: it is kept beside the save, for the Journey it was started in, until it is finished.
 const DRAFT_KEY = "electricState.v1.draft";
 function keepDraft() {
-  try { if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify({ campaign: activeCampaignId(), draft })); } catch { /* storage full or blocked */ }
+  // Before anything is saved the campaign id is made up afresh on every load, so a draft
+  // from that cold start is kept as "*": the not-yet-saved Journey.
+  const campaign = localStorage.getItem("electricState.v1") ? activeCampaignId() : "*";
+  try { if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify({ campaign, draft })); } catch { /* storage full or blocked */ }
 }
 function dropDraft() {
   draft = null;
@@ -35,7 +38,8 @@ function dropDraft() {
 function keptDraft() {
   try {
     const k = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
-    return k && k.campaign === activeCampaignId() && k.draft ? { ...blankDraft(), ...k.draft } : null;
+    const mine = k && (k.campaign === activeCampaignId() || (k.campaign === "*" && !localStorage.getItem("electricState.v1")));
+    return mine && k.draft ? { ...blankDraft(), ...k.draft } : null;
   } catch { return null; }
 }
 

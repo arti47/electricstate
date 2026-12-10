@@ -85,6 +85,13 @@ await t("S2", "a half-made Traveler survives a reload, and a finished one leaves
   expect(/archetype/i.test(await visibleText("#hdrTitle")) && !(await visibleText("#screen")).includes("✓ Chosen"), "a finished Traveler's draft came back for the next one");
 });
 
+await t("S2", "…including from a true cold start, before anything has been saved", { seed: "cold" }, async ({ page, tap, visibleText, W }) => {
+  await tap(/^On my own/);
+  await tap(/^Deal me one$/); await tap(/^Next$/); await tap(/^Roll four dice$/);
+  await page.reload(); await W(900);
+  expect(/attributes/i.test(await visibleText("#hdrTitle")), `after a cold-start reload the wizard is on "${await visibleText("#hdrTitle")}"`);
+});
+
 // ---------------------------------------------------------------- S3
 const journeys = (page) => page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("electricState.v1")).campaigns).map((c) => c.name));
 await t("S3", "Save with the name left blank still starts a Journey, and says so — twice over", { route: "settings" }, async ({ page, tap, go, visibleText }) => {
