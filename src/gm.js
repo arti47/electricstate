@@ -57,7 +57,7 @@ function partyCard() {
   const card = el("div", { class: "card" }, el("h3", {}, "The party"));
   if (!chars.length) {
     // Players keep their Travelers on their own phones; a GM adds one here only to watch it.
-    card.append(el("p", { class: "faint" }, "Your players keep their Travelers on their own phones. Add one here only if you want this panel to watch that Traveler's Bliss against Hope during play."),
+    card.append(el("p", { class: "faint" }, "Each player's Traveler lives on that player's own phone. Add one here only if you want this panel to watch that Traveler's Bliss against Hope during play."),
       el("a", { class: "btn", href: "#/create" }, "Add a Traveler to watch"));
     return card;
   }

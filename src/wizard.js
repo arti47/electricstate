@@ -100,7 +100,7 @@ function stepAttributes(rerender) {
   // A choice of method, not the thing to press: the quiet switch, so the lit button on this
   // screen is only ever the roll (or Next).
   const method = el("div", { class: "seg", role: "group", "aria-label": "How to get your scores", style: "margin-bottom:12px" },
-    el("button", { type: "button", class: "seg-item" + (draft.method === "roll" ? " is-on" : ""), "aria-pressed": String(draft.method === "roll"), onclick: () => { draft.method = "roll"; rerender(); } }, "Roll for them"),
+    el("button", { type: "button", class: "seg-item" + (draft.method === "roll" ? " is-on" : ""), "aria-pressed": String(draft.method === "roll"), onclick: () => { draft.method = "roll"; rerender(); } }, "Roll the scores"),
     el("button", { type: "button", class: "seg-item" + (draft.method === "buy" ? " is-on" : ""), "aria-pressed": String(draft.method === "buy"), onclick: () => { draft.method = "buy"; draft.rolled = null; rerender(); } }, `Share out ${POINT_BUY_TOTAL} points`));
   wrap.append(method);
 
@@ -293,7 +293,7 @@ export function describeTalent(t) {
     substituteAttribute: `Roll a different attribute${e.when ? ` when ${e.when}` : ""}.`,
     blissEscapeRoll: "Gives you a way out when the network has you.",
     deathRollDice: "Changes your death rolls in your favour.",
-    healRate: "Helps others heal faster while they rest.",
+    healRate: "Helps others heal faster while resting.",
     surgery: "Lets you operate on injuries that need surgery."
   };
   return `${RULE_LINE[e.rule] || "Changes how a rule works."} The rules library has the details.`;

@@ -161,9 +161,9 @@ await t("S8", "on Attributes only the roll is lit; the other method says what it
     await tap(/^Share out 16 points$/);
     l = await litNow();
     expect(!l.length, `round ${round}, sharing out points: the method choice is lit [${l}]`);
-    await tap(/^Roll for them$/);
+    await tap(/^Roll the scores$/);
   }
-  expect(await page.getByRole("button", { name: /^Roll for them$/, pressed: true }).count() === 1, "the chosen method does not say it is chosen");
+  expect(await page.getByRole("button", { name: /^Roll the scores$/, pressed: true }).count() === 1, "the chosen method does not say it is chosen");
 });
 
 // ---------------------------------------------------------------- S9
@@ -365,7 +365,7 @@ await t("S23", "the GM screen offers Roll up a Stop once, and says what adding a
     expect(rollers === 1, `round ${round}: ${rollers} buttons roll up a Stop`);
     if (round === 1) { await tap(/^Roll up a Stop$/); await tap(/^Save$/); await tap(/^Blocker resolved$/).catch(() => {}); }
   }
-  expect(/players keep their Travelers on their own phones/i.test(await visibleText("#screen")), "the party card tells a GM to create Travelers without saying why");
+  expect(/Each player's Traveler lives on that player's own phone/i.test(await visibleText("#screen")), "the party card tells a GM to create Travelers without saying why");
 });
 await t("S24", "the GM's table buttons say what they do and are 44px tall", { seed: "fresh", route: "gm" }, async ({ page, visibleText }) => {
   expect(/Each button rolls one of the book's tables/.test(await visibleText("#screen")), "nothing says what the table buttons do");
