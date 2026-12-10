@@ -866,7 +866,7 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     (`#/time`); dead → **Back to Play**. Time lights **Back to Play** once a boundary has been
     crossed on this visit (`crossedHere`, view-only, cleared on hashchange). The novice walk
     looped on both screens.
-- **First-user sweep 2026-12-10 (`docs/sweep-2026-12-10.md`, 30 fixed, 2 rule questions open).**
+- **First-user sweep 2026-12-10 (`docs/sweep-2026-12-10.md`, 31 fixed, 2 rule questions open).**
   A label-only driver (controls found by visible label or accessible name, never by selector)
   walked every journey twice at 390×844, then the key screens at 320, tablet, desktop, light
   and forced colours. Each fix is pinned in `tests/sweep.mjs` (in `npm test`, alone as
@@ -891,4 +891,8 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     starts left with no gaps, Time's bar drops its shift label, the helper row drops icons.
   - Rule talents describe what they touch (`describeTalent`, `RULE_LINE`), in the app's own
     words; the numbers stay in the rules library.
+  - **`derived.canRallyAlone(ch)`** (no disease, hunger or cold) is the one test Time, Play and
+    the sheet use: when it is false a stabilized Traveler is sent to be rallied (Play lights
+    *See to X*, the sheet lights *Someone rallies…*), never to wait — `probe-novice` found
+    the Play ↔ Time loop while this sweep was being verified.
   - Open for the owner: Q1 (ready-made Travelers start with $0), Q2 (solo with one Traveler).
