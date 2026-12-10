@@ -151,6 +151,21 @@ await t("S7", "the header's back button is named for where it goes", { seed: "co
   expect(await page.evaluate(() => location.hash) === "#/session", "Back to Play did not go to Play");
 });
 
+// ---------------------------------------------------------------- S8
+await t("S8", "on Attributes only the roll is lit; the other method says what it is", { seed: "fresh", route: "create" }, async ({ page, tap, lit }) => {
+  await tap(/^Deal me one$/); await tap(/^Next$/);
+  const litNow = async () => (await lit("#screen")).filter((x) => !/^next$/i.test(x));
+  for (let round = 1; round <= 2; round++) {
+    let l = await litNow();
+    expect(l.length === 1 && /roll four dice/i.test(l[0]), `round ${round}, rolling: lit is [${l}]`);
+    await tap(/^Share out 16 points$/);
+    l = await litNow();
+    expect(!l.length, `round ${round}, sharing out points: the method choice is lit [${l}]`);
+    await tap(/^Roll for them$/);
+  }
+  expect(await page.getByRole("button", { name: /^Roll for them$/, pressed: true }).count() === 1, "the chosen method does not say it is chosen");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

@@ -97,9 +97,11 @@ function stepArchetype(rerender) {
 // --------------------------------------------------------------- step: attributes
 function stepAttributes(rerender) {
   const wrap = el("div");
-  const method = el("div", { class: "btn-row", style: "margin-bottom:12px" },
-    el("button", { class: "btn" + (draft.method === "roll" ? " btn-primary" : ""), onclick: () => { draft.method = "roll"; rerender(); } }, "Roll (default)"),
-    el("button", { class: "btn" + (draft.method === "buy" ? " btn-primary" : ""), onclick: () => { draft.method = "buy"; draft.rolled = null; rerender(); } }, "Distribute 16"));
+  // A choice of method, not the thing to press: the quiet switch, so the lit button on this
+  // screen is only ever the roll (or Next).
+  const method = el("div", { class: "seg", role: "group", "aria-label": "How to get your scores", style: "margin-bottom:12px" },
+    el("button", { type: "button", class: "seg-item" + (draft.method === "roll" ? " is-on" : ""), "aria-pressed": String(draft.method === "roll"), onclick: () => { draft.method = "roll"; rerender(); } }, "Roll for them"),
+    el("button", { type: "button", class: "seg-item" + (draft.method === "buy" ? " is-on" : ""), "aria-pressed": String(draft.method === "buy"), onclick: () => { draft.method = "buy"; draft.rolled = null; rerender(); } }, `Share out ${POINT_BUY_TOTAL} points`));
   wrap.append(method);
 
   if (draft.method === "roll") {
