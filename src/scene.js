@@ -250,7 +250,7 @@ const BANDS = {
     <rect class="b-sil" x="70" y="58" width="240" height="38"/><path class="b-sil" d="M64 58 H316 L306 50 H74 Z"/>
     ${[0, 1, 2, 3, 4, 5, 6].map((i) => `<rect class="${i === 4 ? "b-lit" : "b-dark"}" x="${84 + i * 32}" y="70" width="12" height="14"/><rect class="b-dark" x="${98 + i * 32}" y="66" width="8" height="30"/>`).join("")}
     <path class="b-line" d="M346 ${G} V30"/><rect class="b-neon" x="326" y="18" width="40" height="18" rx="3"/>
-    <circle class="b-lit" cx="334" cy="27" r="2"/><circle class="b-lit" cx="346" cy="27" r="2"/><circle class="b-lit" cx="358" cy="27" r="2"/>
+    <path class="b-lit" d="M331 25.5 H349 V22 L359 27 L349 32 V28.5 H331 Z"/>
     <rect class="b-ground" x="0" y="${G}" width="400" height="14"/>`,
   // a paper road map, folded: contour lines, the route dashed in red, pins
   map: () => `<rect class="b-paper" width="400" height="110"/>

@@ -391,6 +391,21 @@ await t("S26", "the result stamp never sits on top of the result's own words", {
   }
 });
 
+// ---------------------------------------------------------------- S28
+await t("S28", "the home scene has nothing drawn like a ⋯ menu button", { seed: "cold" }, async ({ page }) => {
+  const dots = await page.evaluate(() => {
+    const cs = [...document.querySelectorAll(".screen-band svg circle")].filter((c) => c.getClientRects().length)
+      .map((c) => ({ x: +c.getAttribute("cx"), y: +c.getAttribute("cy"), r: +c.getAttribute("r") }));
+    // three equal dots in a row, evenly spaced, is what a "more" button looks like
+    for (const a of cs) for (const b of cs) for (const c of cs) {
+      if (a === b || b === c || a === c) continue;
+      if (a.y === b.y && b.y === c.y && a.r === b.r && b.r === c.r && b.x - a.x > 0 && Math.abs((b.x - a.x) - (c.x - b.x)) < 0.5) return true;
+    }
+    return false;
+  });
+  expect(!dots, "the scene still draws a row of three dots that reads as a menu button");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
