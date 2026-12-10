@@ -451,7 +451,7 @@ export function settingsScreen(param) {
       })));
   }
   // The answer to "How will you play?" from the first screen, changeable later.
-  const MODES = [["solo", "On my own"], ["gm", "I am the GM"], ["player", "Someone else is"]];
+  const MODES = [["solo", "On my own"], ["gm", "I am the GM"], ["player", "Someone else is GM"]];
   const mode = Settings.playMode();
   const modeCard = el("div", { class: "card" },
     el("strong", {}, "How you play"),
