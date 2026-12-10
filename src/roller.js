@@ -449,8 +449,9 @@ function build(rerender) {
       // reads as a repeat rather than as something that might have kept the old result.
       // Once the dice are down, the next thing is to read them (push, apply, or a new roll) —
       // not to roll the same pool again, so Roll again is not the lit button.
-      el("button", { class: "btn" + (pending.result ? "" : " btn-primary"), "data-bot": "roll-go", onclick: () => doRoll(ch, pool, rerender, false) },
-        pending.result ? "Roll again" : "Roll"),
+      // Once the dice are down the result card carries the way on (Done, or New roll on the
+      // dice screen); a second roll button here only offered the same thing twice.
+      pending.result ? null : el("button", { class: "btn btn-primary", "data-bot": "roll-go", onclick: () => doRoll(ch, pool, rerender, false) }, "Roll"),
       Settings.manualDice()
         ? el("button", { class: "btn", onclick: () => doRoll(ch, pool, rerender, true) }, "Enter dice")
         : null)));
@@ -648,8 +649,12 @@ function resultCard(ch, pool, legality, rerender) {
   // damage or fight-back buttons.
   const attack = !!(pending.targetId || pending.weaponId);
   const hitNow = total > 0 && pending.targetId && weapon?.special !== "stun" && !r.applied;
+  // In the tray the dice were rolled for something happening elsewhere — the story, a fight —
+  // so the lit way on is back to it. Lighting New roll here rolled the same pool forever.
+  const inTray = document.getElementById("tray")?.hidden === false;
   const actions = el("div", { class: "btn-row", style: "margin-top:12px" },
-    el("button", { class: "btn" + (hitNow ? "" : " btn-primary"), "data-bot": "roll-new", onclick: () => { pending.result = null; rerender(); } }, "New roll"));
+    inTray ? el("button", { class: "btn" + (hitNow ? "" : " btn-primary"), onclick: async () => { const { closeTray } = await import("./router.js"); closeTray(); } }, "Done") : null,
+    el("button", { class: "btn" + (hitNow || inTray ? "" : " btn-primary"), "data-bot": "roll-new", onclick: () => { pending.result = null; rerender(); } }, "New roll"));
   if (!attack) { card.append(actions); return card; }
   if (pending.ambush) {
     const t = refer(pending.targetId ? findCombatant(pending.targetId) : null);
