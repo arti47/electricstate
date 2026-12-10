@@ -406,6 +406,14 @@ await t("S28", "the home scene has nothing drawn like a ⋯ menu button", { seed
   expect(!dots, "the scene still draws a row of three dots that reads as a menu button");
 });
 
+// ---------------------------------------------------------------- S31
+await t("S31", "the sheet's ⋯ says what it holds, and opens it", { route: "sheet/a1" }, async ({ page, tap, visibleText }) => {
+  const b = page.getByRole("button", { name: /actions/i }).filter({ visible: true }).first();
+  expect(/actions/i.test(await b.innerText()), "the sheet's ⋯ shows no word saying what it is");
+  await tap(/actions/i);
+  expect(/delete traveler/i.test(await visibleText(".modal-backdrop")), "Actions did not open the Traveler's actions");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

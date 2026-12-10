@@ -169,9 +169,11 @@ export function explain(text, label = "What this does") {
  * here instead of as full-width red blocks in the middle of a screen. Each item is
  * `{ label, run, danger }`; `run` is called after the sheet has closed.
  */
-export function moreMenu(items, label = "More actions") {
+export function moreMenu(items, label = "More actions", { text = "" } = {}) {
+  // A bare ⋯ floating on its own reads as decoration; `text` puts a word beside it. Keep the
+  // word inside the label, so "tap Actions" finds "Traveler actions" by voice.
   return el("button", {
-    class: "icon-btn more-btn", "aria-label": label, title: label,
+    class: "icon-btn more-btn" + (text ? " has-text" : ""), "aria-label": label, title: label,
     onclick: async () => {
       const list = el("ul", { class: "menu-list" });
       items.filter(Boolean).forEach((item, i) => list.append(el("li", {},
@@ -179,7 +181,7 @@ export function moreMenu(items, label = "More actions") {
       const picked = await modal({ title: label, body: list });
       if (typeof picked === "number") await items.filter(Boolean)[picked].run();
     }
-  }, icon("more", { size: 22 }));
+  }, icon("more", { size: 22 }), text ? el("span", { class: "more-text" }, text) : null);
 }
 
 // ------------------------------------------------------------------- dice

@@ -249,7 +249,7 @@ function build(ch, rerender) {
           deleteCharacter(ch.id); clearVitals(); location.hash = "#/home";
           showToast(`${name} deleted.`, "danger", { label: "Undo", run: () => { undoLast(); location.hash = `#/sheet/${ch.id}`; } });
         }
-      }], "Traveler actions")),
+      }], "Traveler actions", { text: "Actions" })),
     arch?.name ? el("p", { class: "hero-arch" }, arch.name) : null,
     // Its own row. Sharing a line with the archetype and a song title meant the switch
     // sat somewhere different on every sheet, and dropped to a second line on the long ones.
