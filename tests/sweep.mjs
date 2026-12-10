@@ -312,6 +312,37 @@ await t("S30", "the tutorial's links say what each does", { seed: "fresh", route
   expect(!labels.includes("Travelers") && !labels.includes("New Traveler"), `look-alike links remain: ${labels}`);
 });
 
+// ---------------------------------------------------------------- S21, S25 (sizes)
+/** Every visible control on the page that runs past the right edge, or is under 44px. */
+const sizeProblems = (page) => page.evaluate(() => {
+  const vw = innerWidth, out = [];
+  for (const e of document.querySelectorAll("button, a[href], summary")) {
+    const r = e.getBoundingClientRect();
+    if (!r.width || !r.height || e.closest("[hidden],.sr-only,.skip-link") || getComputedStyle(e).visibility === "hidden") continue;
+    if (r.left < -1) continue;   // the skip link waits off screen until it is focused
+    const name = (e.getAttribute("aria-label") || e.innerText || "").replace(/\s+/g, " ").trim().slice(0, 30);
+    if (r.right > vw + 1) out.push(`off the right edge: ${name}`);
+    if (e.closest("header, .slimdash, .tabbar") && (r.width < 44 || r.height < 44)) out.push(`under 44px: ${name} (${Math.round(r.width)}×${Math.round(r.height)})`);
+  }
+  return out;
+});
+for (const [w, h] of [[320, 568], [390, 844]]) {
+  await t("S21", `at ${w}px nothing on Play or Time runs off the right edge`, { route: "session", w, h, settings: { ...SETTINGS_ALL_ON, playMode: "solo" } }, async ({ page, go }) => {
+    for (const where of ["#/session", "#/time"]) {
+      await go(where);
+      const off = (await sizeProblems(page)).filter((x) => x.startsWith("off"));
+      expect(!off.length, `${where} at ${w}px: ${off.join("; ")}`);
+    }
+  });
+}
+await t("S25", "header controls and the dash lamps are at least 44px to tap", { route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" } }, async ({ page, go }) => {
+  for (const where of ["#/session", "#/time"]) {
+    await go(where);
+    const small = (await sizeProblems(page)).filter((x) => x.startsWith("under"));
+    expect(!small.length, `${where}: ${small.join("; ")}`);
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

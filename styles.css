@@ -3016,3 +3016,25 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
 .ref-row .chip { min-height: 44px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px;
   border: 1px solid var(--line); color: var(--ink); text-decoration: none; background: var(--bg-raised); }
 @media (min-width: 1100px) { .ref-row { display: none; } }
+
+/* Sweep S25: every header control, the home link and the dash lamps meet the 44px target. */
+.icon-btn { height: var(--tap); }
+.brand { min-height: var(--tap); }
+.explain.is-lead > summary { width: var(--tap); height: var(--tap); }
+@media (max-width: 1099px) { .explain.is-lead > summary { top: calc(env(safe-area-inset-top) + 6px); } }
+.slimdash .lamp { width: var(--tap); min-height: var(--tap); }
+
+/* Sweep S21: on a 320px phone nothing runs off the right edge. The dash puts its lamps on a
+   second row; Time's bar drops the shift name its big clock already shows; the helper row
+   drops its icons so "Ask the deck" fits. */
+#hclock { min-height: var(--tap); display: inline-flex; align-items: center; }
+@media (max-width: 360px) {
+  /* seven 44px knobs fit 320px with no gap; centring an overflowing row hid its first knob */
+  .visor { justify-content: flex-start; gap: 0; padding: 0 4px; }
+  .visor .knob { min-width: var(--tap); font-size: .58rem; letter-spacing: .04em; }
+  .slimdash { flex-wrap: wrap; row-gap: 6px; }
+  .slimdash .lamps { width: 100%; justify-content: space-between; }
+  .slimdash-spacer { height: 128px; }
+  html[data-route="time"] .actionbar .pool { display: none; }
+  .jtools .icon { display: none; }
+}
