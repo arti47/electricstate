@@ -303,7 +303,7 @@ function build(rerender) {
     skyArc(SHIFT_NAMES, j.shift || SHIFT_NAMES[0], j.day || 1),
     el("div", {},
       el("strong", { class: "clock-shift" }, j.shift || SHIFT_NAMES[0]),
-      el("div", { class: "faint" }, `Day ${j.day || 1}${j.vehicle ? ` · ${j.fuel ?? 0} gal` : ""}`))));
+      el("div", { class: "faint" }, `Journey day ${j.day || 1}${j.vehicle ? ` · ${j.fuel ?? 0} gal` : ""}`))));
 
   // The Night Shift is the one people sleep through: pre-ticked, so pressing Shift all day
   // does not quietly sleep-deprive everyone. Untick it for a night spent driving.
@@ -367,7 +367,7 @@ function build(rerender) {
   // Seven option rows pushed these off the bottom of the screen; they are the point of it.
   const clock = getJourney() || {};
   wrap.append(...actionBar({
-    lead: el("span", { class: "pool" }, clock.shift || "Morning", el("small", {}, `Day ${clock.day || 1}`)),
+    lead: el("span", { class: "pool" }, clock.shift || "Morning", el("small", {}, `Journey day ${clock.day || 1}`)),
     children: [
       el("button", { class: "btn", "data-bot": "time-stretch", onclick: () => fire("stretch", opts, rerender) }, "Stretch"),
       el("button", { class: "btn" + (crossedHere ? "" : " btn-primary"), "data-bot": "time-shift", onclick: () => fire("shift", opts, rerender) }, "Shift"),

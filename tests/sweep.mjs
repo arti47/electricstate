@@ -282,6 +282,36 @@ await t("S18", "from the Reference tab a phone can reach the book, the session g
   }
 });
 
+// ---------------------------------------------------------------- S19, S20, S27, S29, S30 (wording)
+const withJourney = (patch) => ({ ...SEEDS.mid, campaigns: { c1: { ...SEEDS.mid.campaigns.c1, journey: { ...SEEDS.mid.campaigns.c1.journey, ...patch } } } });
+await t("S19", "the clock never reads \"Day / Day 1\" — the date says it is the Journey's day", { seed: withJourney({ shift: "Day", day: 1 }), route: "session" }, async ({ visibleText, go }) => {
+  for (const where of ["#/session", "#/time"]) {
+    await go(where);
+    const text = (await visibleText("body")).toLowerCase();
+    expect(!/\bday\s+day 1\b/.test(text), `${where}: the clock reads "Day … Day 1"`);
+    expect(/journey day 1/.test(text), `${where}: the date does not say it is the Journey's day`);
+  }
+});
+await t("S20", "Settings names the third way to play in full", { route: "settings" }, async ({ named }) => {
+  expect(await named("button", /^Someone else is GM$/), "the third How you play option does not say what it means");
+});
+await t("S27", "fuel is shown in gallons, not \"g\"", { route: "session" }, async ({ page, tap }) => {
+  await tap(/^Open the dice tray$/);   // over Play, the tray brings the vitals with it
+  const tile = page.locator(".vital").filter({ hasText: /fuel/i }).filter({ visible: true }).first();
+  await tile.waitFor({ timeout: 3000 });
+  const text = (await tile.innerText()).replace(/\s+/g, " ");
+  expect(/\bgal\b/i.test(text), `the fuel tile reads "${text}" — no unit a person can read`);
+});
+await t("S29", "a finished Journey does not say whose move it is", { seed: withJourney({ ended: true }), route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" } }, async ({ visibleText }) => {
+  expect(!/'s move\./.test(await visibleText("#screen")), "the finished Journey still names whose move it is");
+});
+await t("S30", "the tutorial's links say what each does", { seed: "fresh", route: "tutorial" }, async ({ page, named }) => {
+  await page.getByText(/^1 · Make a Traveler$/i).first().click(); await page.waitForTimeout(300);
+  expect(await named("link", /^Make a Traveler$/) && await named("link", /^See your Travelers$/), "the tutorial still offers New Traveler beside Travelers");
+  const labels = await page.evaluate(() => [...document.querySelectorAll("#screen a.btn")].map((a) => a.innerText.trim()));
+  expect(!labels.includes("Travelers") && !labels.includes("New Traveler"), `look-alike links remain: ${labels}`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
