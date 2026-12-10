@@ -3055,3 +3055,6 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
 
 /* Sweep S31: a ⋯ that says what it holds. */
 .more-btn.has-text { width: auto; gap: 6px; padding: 0 12px 0 8px; font: 600 .85rem/1 var(--font); }
+
+/* Words shows its pair under the helper row, where it was asked for. */
+.jtools-result { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; }

@@ -866,7 +866,7 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     (`#/time`); dead → **Back to Play**. Time lights **Back to Play** once a boundary has been
     crossed on this visit (`crossedHere`, view-only, cleared on hashchange). The novice walk
     looped on both screens.
-- **First-user sweep 2026-12-10 (`docs/sweep-2026-12-10.md`, 32 fixed, 2 rule questions open).**
+- **First-user sweep 2026-12-10 (`docs/sweep-2026-12-10.md`, 33 fixed, 2 rule questions open).**
   A label-only driver (controls found by visible label or accessible name, never by selector)
   walked every journey twice at 390×844, then the key screens at 320, tablet, desktop, light
   and forced colours. Each fix is pinned in `tests/sweep.mjs` (in `npm test`, alone as
@@ -899,4 +899,7 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     one path for the visor knob, the dashboard chip and the swipe — rewrites "X is driving" in
     `director.now` (what the card shows), its log entry and its journal line (matched by text),
     and writes "Y takes the wheel." The knob reads "Name ⇄".
+  - **A helper answers where it was asked** (S34): Words writes its pair to the journal above,
+    off screen, so the newest pair is also shown under the helper row (derived from the last
+    journal entry, no state kept). Ask the deck and Readings already open dialogs.
   - Open for the owner: Q1 (ready-made Travelers start with $0), Q2 (solo with one Traveler).

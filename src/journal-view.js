@@ -121,6 +121,13 @@ export function buildJournal(rerender, state, beat, j) {
     el("button", { class: "btn", type: "button", onclick: () => askDialog(rerender) }, icon("radio", { size: 16 }), "Ask the deck"),
     el("button", { class: "btn", type: "button", onclick: () => { meaningWords(); haptic(); rerender(); } }, icon("dice", { size: 16 }), "Words"),
     el("button", { class: "btn", type: "button", onclick: () => readingsDialog(rerender) }, icon("book", { size: 16 }), "Readings")));
+  // Words lands in the journal above, which is off screen from here: it looked like the button
+  // did nothing. The newest pair shows where it was asked for, until anything else is written.
+  const newest = getJournal().slice(-1)[0];
+  if (newest?.kind === "meaning-words" && newest.session === sessionNo()) {
+    wrap.append(el("p", { class: "jtools-result", role: "status" },
+      el("span", { class: "faint" }, "Words: "), ...(newest.words || [newest.text]).map((w) => el("span", { class: "tag" }, w))));
+  }
 
   // ------------------------------------------------------------- the slim dash
   wrap.append(el("div", { class: "slimdash-spacer" }), slimDash(cast, moved, beat));

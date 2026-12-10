@@ -469,6 +469,24 @@ await t("S33", "handing the wheel on changes who the opening says is driving, an
   }
 });
 
+// ---------------------------------------------------------------- S34 (reported by the owner from a phone)
+await t("S34", "Words shows its two words where you tapped it — every time", {
+  route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" }
+}, async ({ page, tap }) => {
+  if (await page.getByRole("button", { name: /^Start playing$/ }).count()) await tap(/^Start playing$/);
+  let last = "";
+  for (let round = 1; round <= 2; round++) {
+    await page.getByRole("button", { name: /^Words$/ }).scrollIntoViewIfNeeded();
+    await tap(/^Words$/);
+    const slip = page.getByRole("status").filter({ hasText: /^Words:/ });
+    expect(await slip.count() === 1, `round ${round}: tapping Words showed nothing where it was tapped`);
+    expect(await slip.isVisible() && await slip.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `round ${round}: the words are off screen`);
+    const words = await slip.locator(".tag").allInnerTexts();
+    expect(words.length === 2, `round ${round}: expected two words, saw ${JSON.stringify(words)}`);
+    last = words.join("|");
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
