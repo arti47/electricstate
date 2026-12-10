@@ -32,7 +32,7 @@ function build(rerender) {
   wrap.append(step("1 · Make a Traveler", [
     p("Tap Travelers, then New Traveler. Seven screens, and every field can be rolled if you would rather not decide."),
     faint("Archetype sets what you are good at. Attributes are rolled four dice at a time — the book's own method — and a low total earns a second talent to compensate. Dream and Flaw are not flavour: acting on either one is how you improve at the end of a session."),
-    el("div", { class: "btn-row" }, go("#/create", "New Traveler"), go("#/home", "Travelers"))
+    el("div", { class: "btn-row" }, go("#/create", "Make a Traveler"), go("#/home", "See your Travelers"))
   ], { done: chars.length > 0 }));
 
   wrap.append(step("2 · Set up the Journey", [
@@ -108,6 +108,6 @@ function build(rerender) {
       el("li", {}, el("div", { style: "padding:6px 4px" }, "Bliss reaching Hope is how you lose without dying.")),
       el("li", {}, el("div", { style: "padding:6px 4px" }, "Don't rush the destination. Reaching it is not the point.")))));
 
-  wrap.append(el("div", { class: "btn-row" }, go("#/rules", "Rules library"), go("#/home", "Travelers")));
+  wrap.append(el("div", { class: "btn-row" }, go("#/rules", "Rules library"), go("#/home", "See your Travelers")));
   return wrap;
 }
