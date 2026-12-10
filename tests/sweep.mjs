@@ -178,6 +178,24 @@ await t("S9", "the creation step track names its steps and says where you are", 
   }
 });
 
+// ---------------------------------------------------------------- S10
+/** Walk a fresh creation to the talents step the way a person would. */
+async function toTalents({ page, tap }) {
+  await tap(/^Deal me one$/); await tap(/^Next$/); await tap(/^Roll four dice$/);
+  for (const attr of ["Strength", "Agility", "Wits", "Empathy"]) {
+    const sel = page.getByRole("combobox", { name: attr });
+    const opt = await sel.evaluate((e) => [...e.options].find((o) => o.value)?.value);
+    await sel.selectOption(opt); await page.waitForTimeout(150);
+  }
+  await tap(/^Next$/);
+}
+await t("S10", "the dice beside each talent read as a key, and the screen says so", { seed: "fresh", route: "create" }, async ({ page, tap, visibleText }) => {
+  await toTalents({ page, tap });
+  const faces = await page.locator("#screen .talent-face .die").evaluateAll((ds) => ds.map((d) => getComputedStyle(d).backgroundColor + getComputedStyle(d).backgroundImage));
+  expect(faces.length === 6 && new Set(faces).size === 1, `the six key dice are not drawn alike: ${[...new Set(faces)].length} different looks`);
+  expect(/Roll D6 picks one: 1–2 the first, 3–4 the second, 5–6 the third/.test(await visibleText("#screen")), "nothing says what the dice beside the talents mean");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

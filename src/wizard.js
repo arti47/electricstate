@@ -186,6 +186,13 @@ function talentAllowance() {
   return qualifiesForBonusTalent(attributeTotal({ attributes: filledAttributes() })) ? 2 : 1;
 }
 
+/** A die face used as a label: plain bone, never the lit six or the rusted one of a result. */
+function keyDie(v) {
+  const f = dieFace(v, { mini: true });
+  f.classList.remove("is-one", "is-six");
+  return f;
+}
+
 function stepTalents(rerender) {
   const arch = ARCHETYPES.find((a) => a.id === draft.archetype);
   const allowed = talentAllowance();
@@ -200,10 +207,12 @@ function stepTalents(rerender) {
         return el("button", {
           class: "talent-tile" + (on ? " is-on" : ""), "aria-pressed": String(on),
           onclick: () => toggleTalent(id, allowed, rerender)
-        }, el("span", { class: "talent-face", "aria-hidden": "true" }, dieFace(i * 2 + 1, { mini: true }), dieFace(i * 2 + 2, { mini: true })),
+        }, el("span", { class: "talent-face", "aria-hidden": "true" }, keyDie(i * 2 + 1), keyDie(i * 2 + 2)),
            el("strong", {}, t?.name || id),
            t ? el("span", { class: "faint" }, describeTalent(t)) : null);
       })),
+    // The dice beside each talent are a key, not a result: say so, beside the button they key.
+    el("p", { class: "faint" }, "Not sure? Roll D6 picks one: 1–2 the first, 3–4 the second, 5–6 the third."),
     el("div", { class: "btn-row" },
       el("button", {
         class: "btn", onclick: () => {
