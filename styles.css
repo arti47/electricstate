@@ -2231,6 +2231,10 @@ html[data-route="session"] .screen { padding-top: 0; }
 
 /* The dash is the hub: on it the tab bar is the bezel under the controls. */
 html[data-route="session"] .tabbar { background: #0b0d10; border-top-color: #1d2126; }
+/* …a dark bezel in both themes, so its labels keep the dark theme's ink (sweep S22: in the
+   light theme the current tab was near-black on near-black). */
+html[data-route="session"] .tabbar a { color: #9b958b; }
+html[data-route="session"] .tabbar a[aria-current="page"] { color: #ebe5d9; }
 html[data-route="session"] body, html[data-route="session"] { background: var(--dash, #15181c); }
 html[data-route="session"] { --dash: #15181c; }
 

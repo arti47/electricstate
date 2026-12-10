@@ -343,6 +343,21 @@ await t("S25", "header controls and the dash lamps are at least 44px to tap", { 
   }
 });
 
+// ---------------------------------------------------------------- S22
+await t("S22", "in the light theme every tab label on Play is readable on its bar", { route: "session", scheme: "light", settings: { ...SETTINGS_ALL_ON, theme: "system", playMode: "solo" } }, async ({ page }) => {
+  const ratios = await page.evaluate(() => {
+    const rgb = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+    const L = (c) => { const v = rgb(c).map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const bar = getComputedStyle(document.querySelector(".tabbar")).backgroundColor;
+    return [...document.querySelectorAll(".tabbar > a")].filter((a) => a.getClientRects().length).map((a) => {
+      const f = L(getComputedStyle(a).color), b = L(bar);
+      return [a.innerText.trim(), (Math.max(f, b) + 0.05) / (Math.min(f, b) + 0.05)];
+    });
+  });
+  const low = ratios.filter(([, r]) => r < 4.5);
+  expect(ratios.length && !low.length, `tab labels below 4.5:1 — ${low.map(([n, r]) => `${n} ${r.toFixed(2)}`).join(", ")}`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
