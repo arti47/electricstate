@@ -47,8 +47,6 @@ export function homeScreen() {
     // This is the roster. What to do next lives in one place, Play, and this only points there.
     wrap.append(el("a", { class: "btn btn-primary btn-block", href: "#/session", style: "margin-bottom:12px" },
       "Continue in Play"));
-  } else {
-    wrap.append(el("a", { class: "btn btn-block", href: "#/tutorial", style: "margin-bottom:12px" }, "First time? Start here"));
   }
 
   if (!chars.length) {
@@ -61,15 +59,18 @@ export function homeScreen() {
       el("div", { class: "mode-tiles" },
         el("button", { class: "mode-tile", onclick: go("solo", "solo") }, icon("traveler", { size: 28 }),
           el("strong", {}, "On my own"),
-          el("span", { class: "faint" }, "No GM needed. You make two to four Travelers and the app plays the world.")),
+          // The first screen is where "GM" and "Traveler" are met; say what they are here.
+          el("span", { class: "faint" }, "No game master (GM) needed. You make two to four Travelers — the people you play — and the app plays the world.")),
         el("button", { class: "mode-tile", onclick: go("gmScreen", "gm") }, icon("mask", { size: 28 }),
           el("strong", {}, "With friends — I am the GM"),
-          el("span", { class: "faint" }, "You describe the world; everyone else makes one Traveler.")),
+          el("span", { class: "faint" }, "You are the game master: you describe the world, and everyone else makes one Traveler.")),
         el("button", { class: "mode-tile", onclick: go(null, "player") }, icon("chat", { size: 28 }),
           el("strong", {}, "With friends — someone else is the GM"),
           el("span", { class: "faint" }, "Make your one Traveler; this app is your character sheet and dice.")))));
-    // Three tiles already ask the question; this is only the shortcut for someone who knows.
-    wrap.append(el("a", { class: "btn btn-block", href: "#/create" }, "Just create a Traveler"));
+    // Three tiles ask the question and lead. Under them, quietly: the shortcut for someone who
+    // knows, and the guide for someone who wants to read first.
+    wrap.append(el("a", { class: "btn btn-block", href: "#/create" }, "Just create a Traveler"),
+      el("p", { style: "margin-top:12px;text-align:center" }, el("a", { href: "#/tutorial" }, "New to the game? Read the first-session guide")));
   } else {
     const list = el("ul", { class: "list" });
     for (const c of chars) {
@@ -95,21 +96,24 @@ export function homeScreen() {
   // Naming a switched-off surface tells you it exists; it does not tell you what it is.
   // Solo mode in particular is somebody's whole reason for opening this app, and the only
   // route to it was a settings screen they had no reason to visit.
-  const hidden = [
+  // Not while the mode tiles are asking the same question, and not to someone who has said
+  // another person runs the game.
+  const advertise = chars.length && Settings.playMode() !== "player";
+  const hidden = advertise ? [
     !Settings.solo() && ["solo", "Playing on your own?",
-      "There is a full solo mode: you run two to four Travelers and a deck of cards answers the questions a GM would. No group needed, no preparation.", "#/solo"],
+      "There is a full solo mode: you run two to four Travelers and a deck of cards answers the questions a GM would. No group needed, no preparation.", "#/solo", "solo mode"],
     !Settings.gmScreen() && ["gmScreen", "Running this for other people?",
-      "The GM screen builds a Stop, watches the party's Bliss and rolls every table in the book.", "#/gm"]
-  ].filter(Boolean);
-  for (const [flag, title, blurb, href] of hidden) {
+      "The GM screen builds a Stop, watches the party's Bliss and rolls every table in the book.", "#/gm", "the GM screen"]
+  ].filter(Boolean) : [];
+  for (const [flag, title, blurb, href, what] of hidden) {
     wrap.append(el("div", { class: "card", style: "margin-top:20px" },
       el("h3", { style: "margin-top:0" }, title),
       el("p", { class: "faint" }, blurb),
       el("div", { class: "btn-row" },
         el("button", {
           class: "btn", onclick: () => { setSetting(flag, true); location.hash = href; }
-        }, "Switch it on"),
-        el("a", { class: "btn", href: "#/tutorial" }, "How it works"))));
+        }, `Switch on ${what}`),
+        el("a", { class: "btn", href: "#/tutorial" }, `How ${what} works`))));
   }
 
   return wrap;

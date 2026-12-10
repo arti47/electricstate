@@ -446,7 +446,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
     return {
       names: /Playing on your own\?/.test(t) && /Running this for other people\?/.test(t),
       explains: /deck of cards answers the questions a GM would/.test(t),
-      switchable: [...document.querySelectorAll("#screen button")].some((b) => /Switch it on/.test(b.textContent))
+      switchable: [...document.querySelectorAll("#screen button")].some((b) => /^Switch on /.test(b.textContent))
     };
   });
   check(offered.names, "home screen does not name the hidden surfaces");

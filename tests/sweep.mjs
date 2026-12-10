@@ -112,6 +112,33 @@ await t("S4", "a finished Journey's Start another Journey starts one, not a trip
   expect(await page.evaluate(() => location.hash) === "#/home", "the new Journey did not open on its first screen");
 });
 
+// ---------------------------------------------------------------- S5, S6
+await t("S5", "a cold start asks one question; adverts never repeat it, never reach a player, never share a label", { seed: "cold" }, async ({ page, tap, go, visibleText, named }) => {
+  const text = await visibleText("#screen");
+  expect(!/Playing on your own\?|Running this for other people\?/.test(text), "the cold start still advertises the modes the tiles are asking about");
+  const order = await page.evaluate(() => [...document.querySelectorAll("#screen a, #screen button")].filter((e) => e.getClientRects().length).map((e) => e.innerText.replace(/\s+/g, " ").trim()));
+  const firstTile = order.findIndex((x) => /^On my own/.test(x));
+  const guide = order.findIndex((x) => /first-session guide|Start here/i.test(x));
+  expect(firstTile >= 0 && guide > firstTile, `the guide (${guide}) comes before the question (${firstTile})`);
+  // twice over: a player who has said someone else runs the game is not sold solo or GM mode
+  await tap(/someone else is the GM/);
+  await tap(/ready-made/); await tap(/^Play /);
+  await go("#/home");
+  expect(!/Playing on your own\?|Running this for other people\?/.test(await visibleText("#screen")), "a player is still advertised solo and GM mode");
+  // and where the adverts do appear, every button says which mode it is about
+  await page.evaluate(() => { const k = "electricState.v1.settings"; const s = JSON.parse(localStorage.getItem(k) || "{}"); s.playMode = "solo"; s.solo = false; s.gmScreen = false; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload(); await page.waitForTimeout(700); await go("#/home");
+  const labels = await page.evaluate(() => [...document.querySelectorAll("#screen button, #screen a.btn")].filter((e) => e.getClientRects().length).map((e) => e.innerText.trim()));
+  const dupes = labels.filter((l, i) => labels.indexOf(l) !== i);
+  expect(!dupes.length, `two controls share a label: ${dupes}`);
+  expect(await named("button", /^Switch on solo mode$/) && await named("button", /^Switch on the GM screen$/), "the advert buttons do not name their mode");
+});
+await t("S6", "the first screen says what a GM and a Traveler are", { seed: "cold" }, async ({ visibleText }) => {
+  const text = await visibleText("#screen");
+  expect(/game master \(GM\)/i.test(text), "\"GM\" is used before it is explained");
+  expect(/Travelers — the people you play/i.test(text), "\"Travelers\" is used before it is explained");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
