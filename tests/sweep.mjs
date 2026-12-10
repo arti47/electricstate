@@ -66,6 +66,25 @@ await t("S16", "the tray's Done is called Done, so 'tap Done' finds it", { route
   expect(await page.locator("#tray").isHidden(), "tapping the button named Done did not close the tray");
 });
 
+// ---------------------------------------------------------------- S2
+await t("S2", "a half-made Traveler survives a reload, and a finished one leaves no draft behind", { seed: "fresh", route: "create" }, async ({ page, tap, visibleText, W }) => {
+  await tap(/^Deal me one$/);
+  const chosen = (await visibleText("#screen")).match(/([A-Z ]+) ✓ Chosen/)?.[1]?.trim();
+  await tap(/^Next$/);
+  await tap(/^Roll four dice$/);
+  const dice = await page.locator("#screen .die").count();
+  await page.reload(); await W(900);
+  expect(/attributes/i.test(await visibleText("#hdrTitle")), `after a reload the wizard is on "${await visibleText("#hdrTitle")}", not Attributes`);
+  expect((await page.locator("#screen .die").count()) === dice, "the rolled scores are gone after a reload");
+  await tap(/^Back$/);
+  expect((await visibleText("#screen")).includes(`${chosen} ✓ Chosen`), `the chosen archetype (${chosen}) was forgotten`);
+  // finishing the quick way clears it: the next new Traveler starts on a blank first step
+  await tap(/ready-made/);
+  await tap(/^Play /);
+  await page.evaluate(() => { location.hash = "#/create"; }); await W(700);
+  expect(/archetype/i.test(await visibleText("#hdrTitle")) && !(await visibleText("#screen")).includes("✓ Chosen"), "a finished Traveler's draft came back for the next one");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

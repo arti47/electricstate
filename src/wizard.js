@@ -12,7 +12,7 @@ import { DESTINATIONS as SOLO_DESTINATIONS } from "../data-solo.js";
 import { PREGENS, PREGEN_ERRATA } from "../data-pregens.js";
 import { FIRST_NAMES, SURNAMES, SONGS, DESCRIPTOR_TABLES, GOAL_SEEDS, THREAT_SEEDS, SEED_ROLLS } from "../data-names.js";
 import { maxHealth, maxHope, attributeTotal, qualifiesForBonusTalent, isDronePilot, usesCash } from "./derived.js";
-import { listCharacters, getCharacter, saveCharacter, getJourney, saveJourney } from "./store.js";
+import { listCharacters, getCharacter, saveCharacter, getJourney, saveJourney, activeCampaignId } from "./store.js";
 import { listStops, activeStop } from "./stops.js";
 import { showToast, modal, explain, actionBar, dismissModal, related, dieFace, haptic } from "./ui.js";
 import { talent as findTalent } from "./rules.js";
@@ -21,6 +21,23 @@ import { GENDERS, DEFAULT_GENDER, splitPairedName, resolvePairedName, genderOf }
 const STEPS = ["archetype", "attributes", "talents", "identity", "gear", "journey", "review"];
 
 let draft = null;
+
+// A half-made Traveler survives a reload, a trip to another tab, or the phone killing the
+// page: it is kept beside the save, for the Journey it was started in, until it is finished.
+const DRAFT_KEY = "electricState.v1.draft";
+function keepDraft() {
+  try { if (draft) localStorage.setItem(DRAFT_KEY, JSON.stringify({ campaign: activeCampaignId(), draft })); } catch { /* storage full or blocked */ }
+}
+function dropDraft() {
+  draft = null;
+  try { localStorage.removeItem(DRAFT_KEY); } catch { /* nothing kept */ }
+}
+function keptDraft() {
+  try {
+    const k = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+    return k && k.campaign === activeCampaignId() && k.draft ? { ...blankDraft(), ...k.draft } : null;
+  } catch { return null; }
+}
 
 function blankDraft() {
   return {
@@ -476,7 +493,7 @@ function problems() {
 
 // ------------------------------------------------------------------------ screen
 export function wizardScreen() {
-  if (!draft) draft = blankDraft();
+  if (!draft) draft = keptDraft() || blankDraft();
   const host = el("div");
   const rerender = () => host.replaceChildren(build(rerender));
   host.append(build(rerender));
@@ -487,6 +504,7 @@ const STEP_ICON = { archetype: "traveler", attributes: "dice", talents: "star", 
   gear: "pack", journey: "road", review: "book" };
 
 function build(rerender) {
+  keepDraft();
   const step = STEPS[draft.step];
   const titles = {
     archetype: "Archetype", attributes: "Attributes", talents: "Talents",
@@ -552,7 +570,7 @@ function finish() {
     conditions: [], tension: {}, createdAt: Date.now()
   };
   saveCharacter(ch);
-  draft = null;
+  dropDraft();
   showToast("Traveler created.");
   location.hash = "#/home";
 }
@@ -601,12 +619,12 @@ function instantiatePregen(p, gender = DEFAULT_GENDER) {
     inventory: { items: (p.gear || []).map((g) => ({ name: g })), cash: 0 },
     conditions: [], tension: {}, fromPregen: p.id, createdAt: Date.now()
   });
-  draft = null;
+  dropDraft();
   showToast(`${name} joins the Journey.`);
   location.hash = "#/home";
 }
 
-onReset(() => { draft = null; });
+onReset(() => { draft = null; });   // the kept draft is keyed to its Journey, so it waits there
 
 // ============================================================ Journey / vehicle
 // The group entity: one Destination, one vehicle, three shared items (p.62).
