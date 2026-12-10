@@ -373,6 +373,24 @@ await t("S24", "the GM's table buttons say what they do and are 44px tall", { se
   expect(!small.length, `table buttons under 44px: ${small}`);
 });
 
+// ---------------------------------------------------------------- S26
+await t("S26", "the result stamp never sits on top of the result's own words", { route: "sheet/a1" }, async ({ page, tap }) => {
+  for (let round = 1; round <= 3; round++) {
+    await tap(/^Roll Strength/); await tap(/^Roll$/);
+    await page.waitForTimeout(500);
+    const hit = await page.evaluate(() => {
+      const card = document.querySelector("#tray .result-card"); const st = card?.querySelector(".result-stamp");
+      if (!st) return "no stamp";
+      const a = st.getBoundingClientRect();
+      const words = [...card.querySelectorAll(".result-head *, .result-head")].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()));
+      const over = words.filter((e) => { const b = e.getBoundingClientRect(); return !(b.right <= a.left || b.left >= a.right || b.bottom <= a.top || b.top >= a.bottom); });
+      return over.map((e) => e.innerText.trim()).join(", ");
+    });
+    expect(!hit, `round ${round}: the stamp covers "${hit}"`);
+    await tap(/^Done$/, { within: "#tray .result-card" });
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

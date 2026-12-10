@@ -3045,3 +3045,7 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
 
 /* Sweep S24: the GM's table buttons are real targets. */
 .table-chip { min-height: var(--tap); }
+
+/* Sweep S26: the rubber stamp owns the card's top-right corner; the head's caption or seal
+   wraps under the heading instead of sitting beneath the stamp. */
+.result-card .result-head { padding-right: 136px; flex-wrap: wrap; row-gap: 4px; }
