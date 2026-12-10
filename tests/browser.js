@@ -289,7 +289,10 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
     const r = b.getBoundingClientRect();
     const nav = document.querySelector(".tabbar").getBoundingClientRect();
     return { visible: r.top < window.innerHeight && r.bottom > 0, clearsNav: r.bottom <= nav.top + 1,
-             hasRoll: !!b.querySelector("button"), pool: b.querySelector(".pool")?.textContent || "" };
+             // with a result on the table the way to roll again is the result's New roll (the
+             // bar stopped offering a duplicate "Roll again" in the 2026-12-10 sweep, S1)
+             hasRoll: !!b.querySelector("button") || !!document.querySelector('#screen [data-bot="roll-new"]'),
+             pool: b.querySelector(".pool")?.textContent || "" };
   });
   check(bar !== null, "dice screen has no action bar");
   check(bar && bar.visible, "action bar is off screen");
