@@ -271,6 +271,17 @@ await t("S17", "only the newest unanswered roll asks what it looks like — and 
   }
 });
 
+// ---------------------------------------------------------------- S18
+await t("S18", "from the Reference tab a phone can reach the book, the session guide and the app guide — and back", { route: "session" }, async ({ page, tap }) => {
+  await tap(/^Reference$/);
+  for (const [name, hash] of [["The book", "#/book"], ["Running a session", "#/play"], ["The app", "#/tutorial"]]) {
+    await tap(new RegExp(`^${name}$`));
+    expect(await page.evaluate(() => location.hash) === hash, `${name} did not open ${hash}`);
+    await tap(/^Rules$/);
+    expect(await page.evaluate(() => location.hash) === "#/rules", `no way back to Rules from ${hash}`);
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

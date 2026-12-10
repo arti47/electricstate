@@ -240,6 +240,16 @@ function decorate(screenEl, path) {
     const name = (own?.textContent || f.getAttribute("placeholder") || "").replace(/\s+/g, " ").trim();
     if (name) f.setAttribute("aria-label", name);
   }
+  // On a phone the Reference tab lands on Rules, and the book, the session guide and the app
+  // guide were only in the desktop rail. Each reference page names the others, from the
+  // same list the rail is built from.
+  const refs = SUBNAV.rules || [];
+  if (refs.some(([h]) => h === `#/${path}`) && !screenEl.querySelector(".ref-row")) {
+    const row = el("nav", { class: "ref-row", "aria-label": "Reference" },
+      ...refs.filter(([h]) => h !== `#/${path}`).map(([href, label]) => el("a", { class: "chip", href }, label)));
+    const at = screenEl.querySelector("h1");
+    if (at) at.after(row); else screenEl.prepend(row);
+  }
   // Selects open as sheets; number fields gain − and +.
   screenEl.querySelectorAll("select:not([data-picker])").forEach(enhanceSelect);
   screenEl.querySelectorAll('input[type="number"]:not([data-stepper])').forEach(enhanceNumber);
