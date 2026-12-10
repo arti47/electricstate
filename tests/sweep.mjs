@@ -57,6 +57,15 @@ await t("S1", "after a roll in the tray, Done is the lit way back — and it wor
   }
 });
 
+// ---------------------------------------------------------------- S16
+await t("S16", "the tray's Done is called Done, so 'tap Done' finds it", { route: "sheet/a1" }, async ({ page, tap }) => {
+  await tap(/^Roll Strength/);
+  const name = await page.locator("#tray .tray-close").evaluate((e) => e.getAttribute("aria-label") || e.innerText.trim());
+  expect(/^done$/i.test(name), `the tray's close button is announced as "${name}" but reads "Done"`);
+  await tap(/^Done$/);
+  expect(await page.locator("#tray").isHidden(), "tapping the button named Done did not close the tray");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

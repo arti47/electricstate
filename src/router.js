@@ -314,7 +314,7 @@ export function openTray() {
         el("a", { class: "icon-btn", href: "#/log", title: "Roll log", "aria-label": "Roll log", onclick: close }, icon("book")),
         // A word, not only an ✕: the way back to the scene has to be findable by someone
         // who has never used a bottom sheet.
-        el("button", { class: "btn tray-close", "aria-label": "Close the dice tray", "data-bot": "tray-done", onclick: close }, icon("close", { size: 16 }), "Done"))),
+        el("button", { class: "btn tray-close", "data-bot": "tray-done", onclick: close }, icon("close", { size: 16 }), "Done"))),
     el("div", { class: "tray-body" }, diceScreen()));
   tray.hidden = false;
   document.body.classList.add("tray-open");
