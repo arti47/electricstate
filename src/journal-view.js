@@ -81,7 +81,10 @@ export function buildJournal(rerender, state, beat, j) {
     list.append(el("li", { class: "j-earlier" }, el("a", { href: "#/book" }, "Earlier sessions are in the book →")));
   }
   if (!entries.length) list.append(el("li", { class: "j-empty" }, "The page is blank. Press the lit button and the road begins."));
-  entries.forEach((e, i) => { if (i !== nowIdx) list.append(entryView(e, rerender)); });
+  // Only the newest unanswered roll asks what it looks like; a question under every roll of
+  // the session buried the present under a column of blank boxes.
+  const askId = [...entries].reverse().find((e) => e.kind === "roll" && !e.meaning && e.session === sessionNo())?.id;
+  entries.forEach((e, i) => { if (i !== nowIdx) list.append(entryView(e, rerender, { askId })); });
   wrap.append(list);
 
   // ------------------------------------------------------------- now
@@ -131,7 +134,7 @@ export function buildJournal(rerender, state, beat, j) {
 }
 
 // ---------------------------------------------------------------- an entry
-function entryView(e, rerender, { readOnly = false } = {}) {
+function entryView(e, rerender, { readOnly = false, askId = null } = {}) {
   const keep = (text) => readOnly ? null : el("button", { class: "j-keep", type: "button", "aria-label": "Keep a name from this", title: "Keep a person, place or thread",
     onclick: () => keepDialog(text, rerender) }, icon("star", { size: 14 }));
   const remove = readOnly ? null : el("button", { class: "j-x", type: "button", "aria-label": "Remove this line", onclick: () => { removeJournal(e.id); rerender(); } }, icon("close", { size: 12 }));
@@ -169,7 +172,7 @@ function entryView(e, rerender, { readOnly = false } = {}) {
           el("span", {}, el("strong", {}, e.by), ` · ${e.label}`), el("span", { class: "j-out" }, e.outcome)),
         e.meaning
           ? el("div", { class: "j-meaning" }, el("span", {}, e.meaning), keep(e.meaning))
-          : !readOnly && e.session === sessionNo() ? el("div", { class: "j-ask" }, input, el("button", { class: "btn", type: "button", onclick: save }, "Write")) : null);
+          : !readOnly && e.id === askId ? el("div", { class: "j-ask" }, input, el("button", { class: "btn", type: "button", onclick: save }, "Write")) : null);
     }
     default:
       return el("li", { class: `j-beat${e.beat === "card" ? " is-card" : ""}${e.beat === "callback" ? " is-callback" : ""}` }, tidy(e.text));

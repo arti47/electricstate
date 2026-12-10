@@ -255,6 +255,22 @@ await t("S15", "Roll for death is readable: its text clears 4.5:1 on its red", {
   expect(r >= 4.5, `Roll for death text contrast is ${r.toFixed(2)}:1`);
 });
 
+// ---------------------------------------------------------------- S17
+const rolls = Array.from({ length: 5 }, (_, i) => ({ id: `r${i}`, ts: 1000 + i, kind: "roll", session: 1, byId: "a1", by: "Audit One",
+  label: "Strength", dice: [i + 1, 6, 3], outcome: i % 2 ? "Success" : "Failure" }));
+const journalSeed = { ...SEEDS.mid, campaigns: { c1: { ...SEEDS.mid.campaigns.c1, sessionNo: 1, journal: rolls } } };
+await t("S17", "only the newest unanswered roll asks what it looks like — and answering moves the question on", {
+  seed: journalSeed, route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" }
+}, async ({ page, W }) => {
+  for (let round = 1; round <= 2; round++) {
+    const boxes = page.getByRole("textbox", { name: "What does that look like?" });
+    expect(await boxes.count() === 1, `round ${round}: ${await boxes.count()} rolls ask what they look like`);
+    await boxes.first().fill(`It looks like round ${round}`);
+    await page.getByRole("button", { name: /^Write$/ }).first().click(); await W(500);
+    expect((await page.locator("#screen").innerText()).includes(`It looks like round ${round}`), `round ${round}: the answer is not shown`);
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
