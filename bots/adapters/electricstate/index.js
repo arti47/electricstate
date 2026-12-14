@@ -118,12 +118,16 @@ module.exports = {
 
   async playSession(ctx, si) {
     const ps = players(ctx), gm = gmOf(ctx);
+    // A Journey that ended starts a fresh campaign with nobody in it (and a table can die out):
+    // take new Travelers and set out again, or the rest of a long run plays nothing.
+    if (!(await F.travelers(ctx)).length) await module.exports.setup(ctx);
     let k = 0;
     for (let scene = 0; scene < ctx.opts.scenes; scene++) {
       if (gm) await ctx.act(gm, "runs the world", () => F.gmTurn(ctx, gm));
       for (let b = 0; b < ctx.opts.beats; b++) {
         const bot = ps[k++ % ps.length];
         await ctx.act(bot, "plays a beat", () => F.beat(ctx, bot));
+        if (ctx.mem.restart) { ctx.mem.restart = false; if (!(await F.travelers(ctx)).length) await module.exports.setup(ctx); else await ctx.act(ps[0], "sets out", () => F.setOut(ctx, ps[0])); }
         await module.exports.sideAction(ctx, bot);
       }
       // Once a session someone spends a while plugged in: Bliss climbs to meet Hope.
