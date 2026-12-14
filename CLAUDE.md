@@ -879,8 +879,10 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     not by app code.
   - **Rules** (`bots:rules`): every rule cites "Rulebook — <chapter>, p. N (transcript :line)".
     `pages.js` reads each page's footer number out of the transcript (isolated numbers only — D66
-    rows are numbers too) and agrees with the book's own index. Pages unknown: the character
-    sheet and the pre-made Travelers (book pp. after 219). Dice hook = `crypto.getRandomValues`
+    rows are numbers too), then lets the book's own index overrule it: footers alone agree with
+    the index four times in five, a page or two off across page breaks, so every heading the
+    index names is an anchor. The character sheet is cited as p. 220 (it follows p. 219,
+    unnumbered); the pre-made Travelers as the unnumbered pages after it. Dice hook = `crypto.getRandomValues`
     (the app's only source): `setDice` queues faces, each one-word draw returns face − 1.
     3 dice checks through the real Roll button (d6 faces, success odds, creation dice 2–6), 18
     worked examples and edge values (sixes, pushes, Hope cost, push once, damage to 0, instant
@@ -943,4 +945,7 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
   - **A helper answers where it was asked** (S34): Words writes its pair to the journal above,
     off screen, so the newest pair is also shown under the helper row (derived from the last
     journal entry, no state kept). Ask the deck and Readings already open dialogs.
-  - Open for the owner: Q1 (ready-made Travelers start with $0), Q2 (solo with one Traveler).
+  - Settled with the owner (2026-12-14; the transcript is accurate): Q1 — the pre-made pages
+    print no cash, $0 stays. Q2 — solo is two to four (Ch. 8 p. 206); *Carry on with one (house
+    rule)* stays, labelled on the button, the step and the glossary. The Stop Countdown table
+    ends at 56, so the 61–66 re-roll stays a house ruling.

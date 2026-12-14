@@ -43,9 +43,11 @@ export function whatNow({ chars = [], journey = null, stop = null, stops = [], c
   // Tension is the only reliable way Hope comes back. Asked once, before the Journey.
   if (Settings.solo() && chars.length === 1 && !journey?.destination) {
     return step("solo-party", "setup", "Solo play wants company",
-      "Playing alone, you run two to four Travelers. With only one, nobody can feel Tension toward anybody, and Tension is how Hope comes back.",
+      "Playing alone, the book has you run two to four Travelers. With only one, nobody can feel Tension toward anybody, and Tension is how Hope comes back. Carrying on with one is a house rule, not the book's.",
+      // Kept with the owner's agreement (2026-12-14), labelled: the book (Ch. 8, p. 206) plays
+      // solo with two to four. The lone-Traveler event re-roll in solo.travelerEvent() goes with it.
       [{ label: "Make another Traveler", href: "#/create", primary: true },
-       { label: "Carry on with one", href: "#/journey" }]);
+       { label: "Carry on with one (house rule)", href: "#/journey" }]);
   }
   if (!journey?.destination) {
     return step("no-destination", "setup", "Where are you going?",

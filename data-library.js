@@ -153,7 +153,7 @@ export const GLOSSARY = [
   { term: "Shift", text: "Five to ten hours; four to a day. Healing, hunger, cold and sleep are all checked when one ends.", see: "lifecycle" },
 
   // --- playing alone
-  { term: "Solo play", text: "Playing with no GM. You run two to four Travelers and a deck of cards answers the questions a GM would have answered.", see: null },
+  { term: "Solo play", text: "Playing with no GM. You run two to four Travelers and a deck of cards answers the questions a GM would have answered. The app also lets you carry on with one; that is a house rule, not the book's.", see: null },
   { term: "The deck", text: "Fifty-two ordinary cards, used as the pacing clock. Draw when you want input; do not reshuffle until it is spent.", see: null },
   { term: "Tilt", text: "One card that answers is this good or bad, and how much. The suit gives the direction, the rank gives the degree.", see: null },
   { term: "Spotlight", text: "Whichever Traveler is the main character of the current Stop. Rotate it so everyone gets one.", see: null }

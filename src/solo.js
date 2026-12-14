@@ -60,7 +60,7 @@ export const eventFor = (card) => (isFace(card) ? EVENT_TRIGGERS[card.suit] : nu
 
 
 /** The printed Stop Countdown table stops at 56; 61-66 re-roll (house aid). */
-/** The table leaves 61–66 unassigned; the book's house rule is to re-roll them. */
+/** The printed table leaves 61–66 unassigned (the transcript is accurate there); re-rolling them is the app's house ruling. */
 export function rollStopCountdown() {
   const { from, to } = STOP_COUNTDOWN_UNASSIGNED;
   let roll;
@@ -673,7 +673,7 @@ export async function drawForStory({ autoShuffle = false } = {}) {
 /**
  * One Traveler event off the book's D6. Results 4–6 need a second Traveler (Tension between
  * two of them, the others going looking); a lone Traveler re-rolls them within 1–3.
- * House ruling for one-Traveler play — the book's table is written for a group.
+ * House ruling for one-Traveler play — the book plays solo with two to four (Ch. 8, p. 206).
  */
 export function travelerEvent() {
   const alone = listCharacters().filter((c) => !c.state?.dead).length < 2;
