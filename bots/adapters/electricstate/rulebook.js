@@ -94,6 +94,27 @@ async function deathRoll(u, dice) {
   return u.page.evaluate(() => document.querySelector("#modalRoot .modal:last-of-type .modal-title")?.textContent?.trim() || "");
 }
 
+
+// ------------------------------------------------------------------ creation, one step at a time
+async function toAttributes(u) {
+  await u.go("create"); await u.wait(250);
+  await u.page.getByRole("button", { name: /^Deal me one$/ }).click();
+  await u.page.locator(".actionbar .btn-primary:not([disabled])").last().click();
+  await u.wait(250);
+}
+const nextOpen = async (u) => (await u.page.locator(".actionbar .btn-primary:not([disabled])").count()) > 0;
+const barText = (u) => u.page.evaluate(() => [...document.querySelectorAll(".actionbar")].map((x) => x.innerText.replace(/\s+/g, " ")).join(" "));
+/** Roll the four creation dice as given, assign them in order (Str, Agi, Wits, Emp), go to Talents. */
+async function rolledTo(u, dice) {
+  await toAttributes(u);
+  await u.dice(d6s(...dice));
+  await u.page.getByRole("button", { name: /^Roll four dice$/ }).click(); await u.wait(200);
+  for (const [i, a] of ["Strength", "Agility", "Wits", "Empathy"].entries()) { await u.page.getByLabel(a, { exact: true }).selectOption(String(dice[i])); await u.wait(100); }
+  await u.page.locator(".actionbar .btn-primary:not([disabled])").last().click(); await u.wait(250);
+  return barText(u);
+}
+const talentsAsked = (bar) => { const m = bar.match(/CHOOSE (\d+|A) TALENT/i); return m ? (/a/i.test(m[1]) ? 1 : Number(m[1])) : null; };
+
 // ------------------------------------------------------------------ creation through the wizard
 const pickOf = (list, r) => list[Math.floor(r() * list.length)];
 async function wizardTraveler(u, r = Math.random) {
@@ -323,6 +344,41 @@ module.exports = {
       },
       expect: (x) => (x.v1.dead !== "1" ? [] : [`${2 * R.num(x.v0.healthmax) - 1} damage is one short of twice max Health ${x.v0.healthmax}; the sheet says dead`]) },
     // Death rolls (p.82): four dice each turn; three 6s in total stabilize, three failed rolls kill.
+    // Creation (p.52): sixteen points, 2–6 each; a total of 15 or less earns a second talent.
+    { id: "point-buy-sixteen", kind: "edge", rule: "attributes-point-buy", cite: T(2583),
+      async run(u) {
+        await toAttributes(u);
+        await u.page.getByRole("button", { name: /^Share out 16 points$/ }).click(); await u.wait(150);
+        const raise = async (a) => { await u.page.getByRole("button", { name: `Raise ${a}` }).click(); await u.wait(60); };
+        for (const a of ["Strength", "Agility", "Wits", "Empathy", "Strength", "Agility", "Wits"]) await raise(a);
+        const at15 = await nextOpen(u);
+        await raise("Empathy");
+        const at16 = await nextOpen(u);
+        await raise("Strength");
+        const at17 = await nextOpen(u);
+        return { at15, at16, at17 };
+      },
+      expect: (x) => [x.at15 ? "Point-buy lets you go on with 15 points spent; the book says 16" : null,
+        x.at16 ? null : "Point-buy will not go on with exactly 16 points spent",
+        x.at17 ? "Point-buy lets you go on with 17 points spent; the book says 16" : null] },
+    { id: "total-fifteen-two-talents", kind: "edge", rule: "attributes-bonus-talent", cite: T(2579),
+      async run(u) { return rolledTo(u, [3, 4, 4, 4]); },
+      expect: (bar) => (talentsAsked(bar) === 2 ? [] : [`Attributes totalling 15 earn a second talent; the wizard asks for ${talentsAsked(bar)} ("${bar}")`]) },
+    { id: "total-sixteen-one-talent", kind: "edge", rule: "attributes-bonus-talent", cite: T(2579),
+      async run(u) { return rolledTo(u, [4, 4, 4, 4]); },
+      expect: (bar) => (talentsAsked(bar) === 1 ? [] : [`Attributes totalling 16 earn one talent; the wizard asks for ${talentsAsked(bar)} ("${bar}")`]) },
+    { id: "death-roll-four-dice", kind: "edge", rule: "incapacitated-death-rolls", cite: T(5420),
+      async run(u) {
+        await u.go("home"); const t = (await u.all("traveler"))[0];
+        const v0 = await sheetVitals(u, t.id);
+        await damage(u, t.id, R.num(v0.health));
+        await u.go(`sheet/${t.id}`);
+        await deathRoll(u, [2, 3, 4, 5, 2, 3]);
+        await closeAll(u);
+        await u.go("log"); await u.wait(300);
+        return u.page.evaluate(() => { const row = [...document.querySelectorAll("#screen li.tl")].find((li) => /death roll/i.test(li.textContent)); return row ? row.querySelectorAll(".die, .die-num").length : -1; });
+      },
+      expect: (n) => (n === 4 ? [] : [`A death roll is four dice; the log shows ${n}`]) },
     { id: "death-three-sixes-at-once", kind: "example", rule: "incapacitated-death-rolls", cite: T(5420),
       async run(u) {
         await u.go("home"); const t = (await u.all("traveler"))[0];
