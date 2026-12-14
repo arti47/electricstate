@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Player-character companion app for The Electric State RPG. Dev tooling only \u2014 the app itself has no build step.",
+  "description": "Player-character companion app for The Electric State RPG. Dev tooling only — the app itself has no build step.",
   "scripts": {
     "test": "node tests/run.js && node tests/links.mjs && node tests/coverage.mjs && node tests/reachability.mjs && node tests/browser.js && node tests/sweep.mjs",
     "audit": "node tests/audit.js",
@@ -23,10 +23,17 @@
     "probe:screens": "node tests/probe-screens.mjs",
     "bots": "play-bots run",
     "bots:quick": "play-bots run --quick",
-    "sweep": "node tests/sweep.mjs"
+    "sweep": "node tests/sweep.mjs",
+    "bots:ux": "play-bots ux",
+    "bots:ux:all": "play-bots ux --personas all",
+    "bots:explore": "play-bots explore",
+    "bots:health": "play-bots health",
+    "bots:rules": "play-bots rules",
+    "bots:ui": "play-bots ui",
+    "bots:trends": "play-bots trends"
   },
   "devDependencies": {
-    "playwright-core": "^1.47.0",
-    "play-bots": "github:arti47/play-bots#v1.2.0"
+    "play-bots": "github:arti47/play-bots#v1.7.0",
+    "playwright-core": "^1.47.0"
   }
 }
