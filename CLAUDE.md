@@ -768,7 +768,7 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     already AA-checked. Time's clock is `graphics.skyArc()` — sun along an arc, moon at Night.
   - Splash: two headlights come on. ⓘ is a calm dot until opened.
 - **Play bots.** The play bots come from `arti47/play-bots` (engine changes go there, never
-  here); only `bots/adapters/electricstate/` lives in this repo. Pinned `v1.2.0` in
+  here); only `bots/adapters/electricstate/` lives in this repo. Pinned `v1.7.0` in
   devDependencies; `bots/package.json` makes the adapter CommonJS (the app is ESM).
   - `npm run bots:quick` (solo, p2-gm, p3-co, fixed seeds) · `npm run bots` (all seven modes:
     solo, p2–p4 with a GM bot, p2–p4 GM-less) · `npx play-bots mutate` (12 planted bugs, all
@@ -789,8 +789,9 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     on a push (pre-mades carry no gear with a bonus).
   - Found on the first run and fixed by the book: at Hope 0 the sheet omitted "Lost in the
     Electric State" while the header showed it — Bliss ≥ current Hope holds at 0 ≥ 0.
-  - Container note: the npm registry is unreachable here, so the engine was installed from a
-    packed clone into `node_modules/play-bots` by hand; on a normal machine `npm install` does it.
+  - Container note: the cloud environment allows package managers, but `registry.npmjs.org` is on
+    `no_proxy`, so npm tries it directly and fails DNS. Run npm with
+    `no_proxy=localhost NO_PROXY=localhost npm_config_noproxy=localhost` to go through the proxy.
   - **First full campaign (7 modes × 3 sessions) found four app bugs, all fixed:** tapping an
     attribute on the sheet kept talents chosen for another attribute as invisible dice
     (`rollAttr` clears them on an attribute change); the sheet's **Take damage** hit whatever an
@@ -866,6 +867,46 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     (`#/time`); dead → **Back to Play**. Time lights **Back to Play** once a boundary has been
     crossed on this visit (`crossedHere`, view-only, cleared on hashchange). The novice walk
     looped on both screens.
+- **play-bots 1.7.0 — every check on (2026-12-14).** Adapter files: `index.js` (modes, inventory,
+  referee calls), `rulebook.js`, `pages.js`, `ui.js`, `ux.js`. Committed state: `bots/saves/`,
+  `bots/history/` (explore, health, rules, ui, ux — one line per chosen run), `bots/approved/ui/`
+  (92 JPEG pictures). No network modes, so no `--tabs --chaos` and no `regressions.json`.
+  - **Functionality** (`bots:explore`, `bots:health`): 36 screens, no app problems. The soak found
+    the Book drawing every chapter at once (S35, now folded) and the bots playing nothing once a
+    Journey ended (they now take new Travelers and set out again). Its "page keeps growing"
+    warning stays: the heap is flat (5–6 MB over 20 sessions) and a heap snapshot after GC holds
+    ~200 detached nodes, all retained by Blink internals (SVG animation timeline, shadow roots),
+    not by app code.
+  - **Rules** (`bots:rules`): every rule cites "Rulebook — <chapter>, p. N (transcript :line)".
+    `pages.js` reads each page's footer number out of the transcript (isolated numbers only — D66
+    rows are numbers too) and agrees with the book's own index. Pages unknown: the character
+    sheet and the pre-made Travelers (book pp. after 219). Dice hook = `crypto.getRandomValues`
+    (the app's only source): `setDice` queues faces, each one-word draw returns face − 1.
+    3 dice checks through the real Roll button (d6 faces, success odds, creation dice 2–6), 18
+    worked examples and edge values (sixes, pushes, Hope cost, push once, damage to 0, instant
+    kill and one short of it, death rolls, point-buy 16, the 15/16 talent threshold), 40 random
+    Travelers made through the wizard by visible labels (rolled or point-bought), 8 planted
+    number changes in `data.js`, all caught. `BONUS_TALENT_THRESHOLD` is not planted: only a
+    sentence reads it (derived.js decides with its own 15). Found: point-buy blocked Next for an
+    attribute left at 2 (S36). No rules mismatch with the book.
+  - **UI** (`bots:ui`): 23 screens × light/dark × phone/desktop + small, sideways, tablet, 200%
+    text, longer text. Setup pins every die to the lowest face so the rolled Journey is the same
+    each run; portraits (seeded by a random id), toasts, Play's story text and the log's times
+    are masked. Found and fixed: sideways scroll at 200% text (S37, S41), the header clock under
+    the ⓘ (S38), the light-theme helmet panel (S39), bars covering a sideways phone (S40).
+  - **UX** (`bots:ux`, `bots:ux:all`): six repeatable tasks by visible label (`sees()` matches
+    controls, never headings), `terms` list only words the book never uses (it does say
+    campaign, enemy, monster, adventure, scenario). Found and fixed: a nameless header link before
+    a Journey (`#hclock` beat `[hidden]`), no way to the roster from a sheet (S42), the screen live
+    under the tray (S43), 34px steppers and a 19px link (S44), double-tap closing a dialog (S45).
+    `ux.accept` holds the deliberate design with reasons.
+  - **Large text is a class, not a container query.** `settings.watchTextRoom()` measures the
+    screen in rem (a 1rem probe under a ResizeObserver) and sets `html.is-tight` (< 18.5rem) and
+    `html.is-tighter` (< 14rem). `@container` in em did not fire when the font size came from a
+    stylesheet, and containment on `body` stops its overflow reaching the viewport, which breaks
+    every sticky bar — never put `container-type` on body.
+  - The dice tray makes `#screen` inert on phones (not when docked at ≥ 1100px). A dialog's
+    backdrop ignores taps for its first 450ms.
 - **First-user sweep 2026-12-10 (`docs/sweep-2026-12-10.md`, 33 fixed, 2 rule questions open).**
   A label-only driver (controls found by visible label or accessible name, never by selector)
   walked every journey twice at 390×844, then the key screens at 320, tablet, desktop, light

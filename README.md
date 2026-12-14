@@ -40,6 +40,28 @@ re-derive against the Health and Hope formulas, archetypes reference real talent
 declare damage or an explicit exception, the solo decks are 13 cards, and every screen renders
 at 360px with no console errors and no horizontal overflow.
 
+## Play bots
+
+The app is checked by [play-bots](https://github.com/arti47/play-bots) (v1.7.0) through an adapter
+in `bots/adapters/electricstate/`. The bots touch the app only through invisible `data-bot` tags
+and visible labels.
+
+| Command | Checks |
+|---|---|
+| `npm run bots:quick` / `npm run bots` | Seven table set-ups play full sessions; a referee written from the rulebook checks every roll, push, hit and rest |
+| `npm run bots:explore` | Random taps map every screen: page errors, dead ends, sideways scroll |
+| `npm run bots:health` | Old saves, a new version mid-game, 20 sessions in a row, slow first load, offline |
+| `npm run bots:rules` | Dice fairness through the Roll button, the book's examples and edge values with set dice, random Travelers from the wizard, planted number changes |
+| `npm run bots:ui` | Approved pictures of 23 screens in both themes and five odd sizes (`bots/approved/ui/`) |
+| `npm run bots:ux` / `bots:ux:all` | Six everyday tasks played by 4 / 23 personas, three times each |
+| `npm run bots:trends` | What got worse since the last chosen run (`bots/history/`) |
+
+### Changelog
+
+| Date | Change |
+|---|---|
+| 2026-12-14 | play-bots 1.7.0 with every check on. Fixed from the findings: point-buy, large text, header clock, light-theme Neuroscape, sideways phones, roster from the sheet, the tray as a modal on phones, 44px targets, double-tap on dialogs, the Book folding its chapters. |
+
 ## Scope and licensing
 
 Built as a personal play aid from the owner's own copy of the rules. It carries game
