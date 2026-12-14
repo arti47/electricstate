@@ -2286,7 +2286,7 @@ html:not([data-route="session"]) .hclock { display: none; }
 .stat .attr-bar { width: 80%; }
 .vital-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 2px; padding: 10px 14px; }
 .vital-grid > .card-row { padding: 4px 0 !important; }
-.vital-grid .stepper-btn { width: 34px; }
+.vital-grid .stepper-btn { width: 44px; }   /* 44: a fingertip (the UX bots measured 34) */
 @media (max-width: 380px) { .vital-grid { grid-template-columns: 1fr; } }
 .drawer { padding: 0; }
 .drawer > summary {
@@ -3083,23 +3083,30 @@ html:has(.explain.is-lead) .header-actions { padding-left: 42px; }
 /* (1) Large text (the browser's, or the app's own text size): a row of four does not fit at
    200%, and grids of 1fr never shrink below their words, so the page scrolled sideways.
    Measured in em of the page, so this follows the text, not the device. */
-/* The containers are the screen and the header, never body: containment on body stops its
-   overflow passing to the viewport, and body turns into a scroller that breaks every sticky bar. */
-#screen { container: page / inline-size; }
-.app-header { container: hdr / inline-size; }
-@container hdr (max-width: 19.5em) { .hclock span { display: none; } }
-@container page (max-width: 19.5em) {
-  .attr-pick, .haz-pick, .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .arch-deal, .arch-grid, .jtools { grid-template-columns: minmax(0, 1fr); }
-  .actionbar-inner { flex-wrap: wrap; }
-  .actionbar .btn { flex: 1 1 40%; }
-  .proc-rail { flex-wrap: wrap; }
-  .card-row, .art-row { flex-wrap: wrap; }
-  /* A wrapped bar is taller than the spacer that keeps it off the last card: it scrolls with
-     the page instead of covering it. */
-  .actionbar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); margin: 0 -16px; }
-  .actionbar-spacer { display: none; }
-}
+/* Measured in lines of text, not pixels: settings.js watchTextRoom() sets html.is-tight
+   (under 18.5rem across) and html.is-tighter (under 14rem). Container queries were tried
+   first and did not fire under a stylesheet font-size, so this is plain classes. */
+html.is-tight .hclock span { display: none; }
+html.is-tighter #hclock { display: none; }
+html.is-tight .attr-pick, html.is-tight .haz-pick, html.is-tight .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.is-tight .arch-deal, html.is-tight .arch-grid, html.is-tight .jtools { grid-template-columns: minmax(0, 1fr); }
+html.is-tight .actionbar-inner { flex-wrap: wrap; }
+html.is-tight .actionbar .btn { flex: 1 1 40%; }
+html.is-tight .proc-rail { flex-wrap: wrap; }
+html.is-tight .card-row, html.is-tight .art-row, html.is-tight .deal-row { flex-wrap: wrap; }
+html.is-tight .seg { flex-wrap: wrap; max-width: 100%; }
+html.is-tight .slimdash, html.is-tight .slimdash .lamps { flex-wrap: wrap; }
+html.is-tight .composer-head, html.is-tight .talk-pair, html.is-tight .drawer > summary { flex-wrap: wrap; }
+html.is-tight .drawer-title { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
+html.is-tight .sky-arc svg { width: min(260px, 100%); }
+html.is-tight .sky-arc { max-width: 100%; }
+html.is-tight a.party-row.has-face { grid-template-columns: 44px minmax(0, 1fr); }
+html.is-tight .mini-vitals { flex-wrap: wrap; }
+/* A wrapped bar is taller than the spacer that keeps it off the last card: it scrolls with
+  the page instead of covering it. */
+html.is-tight .actionbar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); margin: 0 -16px; }
+html.is-tight .actionbar-spacer { display: none; }
+html.is-tight .tray .actionbar { bottom: 0; }
 
 /* (4) A phone on its side has about 390px of height: header, vitals, the action bar and the
    tabs left little more than a third for the screen. The top block and the action bar scroll with
@@ -3117,3 +3124,5 @@ html:has(.explain.is-lead) .header-actions { padding-left: 42px; }
 /* With the ⓘ given its room, a phone header is tight: away from Play (where there is no title)
    the clock shows its dial only, and the screen's title stays whole. The link keeps its name. */
 @media (max-width: 479px) { html:not([data-route="session"]) .hclock span { display: none; } }
+/* A link that is the only way to something gets a fingertip's height, not a line's. */
+.tap-link { display: inline-flex; align-items: center; min-height: var(--tap, 44px); padding: 0 6px; }

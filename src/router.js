@@ -343,6 +343,11 @@ export function openTray() {
     el("div", { class: "tray-body" }, diceScreen()));
   tray.hidden = false;
   document.body.classList.add("tray-open");
+  // On a phone the tray is a sheet over the screen: the screen behind takes no taps and no
+  // focus (its own lit button sat live under the tray). Docked as a side pane on a wide
+  // screen, both stay usable.
+  const screen = $("#screen");
+  if (screen && !matchMedia("(min-width: 1100px)").matches) screen.inert = true;
   $("#trayBtn")?.classList.add("is-on");
   tray.querySelector("button")?.focus({ preventScroll: true });
 }
@@ -352,6 +357,8 @@ export function closeTray({ rerender = true } = {}) {
   trayOpen = false;
   tray.hidden = true;
   tray.replaceChildren();
+  const screen = $("#screen");
+  if (screen) screen.inert = false;
   $("#trayScrim")?.remove();
   document.body.classList.remove("tray-open");
   $("#trayBtn")?.classList.remove("is-on");

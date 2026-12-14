@@ -205,5 +205,161 @@
    "lost-place": 2,
    "unvisited": 2
   }
+ },
+ {
+  "at": "2026-12-14T09:40:36.631Z",
+  "ease": 75,
+  "fails": 15,
+  "warns": 55,
+  "ease:large-text": 75,
+  "byPersona": {
+   "large-text": 75
+  },
+  "kinds": {
+   "no-primary": 11,
+   "reading-level": 5,
+   "overflow": 15,
+   "jargon": 18,
+   "out-of-thumb": 9,
+   "small-target": 6,
+   "low-contrast": 4,
+   "lost-place": 2,
+   "unvisited": 2
+  }
+ },
+ {
+  "at": "2026-12-14T09:43:32.351Z",
+  "ease": 75,
+  "fails": 16,
+  "warns": 53,
+  "ease:large-text": 75,
+  "byPersona": {
+   "large-text": 75
+  },
+  "kinds": {
+   "no-primary": 11,
+   "reading-level": 5,
+   "overflow": 15,
+   "jargon": 18,
+   "out-of-thumb": 9,
+   "small-target": 5,
+   "low-contrast": 3,
+   "blocked": 1,
+   "lost-place": 2,
+   "unvisited": 2
+  }
+ },
+ {
+  "at": "2026-12-14T09:47:28.823Z",
+  "ease": 88,
+  "fails": 0,
+  "warns": 53,
+  "ease:large-text": 88,
+  "byPersona": {
+   "large-text": 88
+  },
+  "kinds": {
+   "no-primary": 12,
+   "reading-level": 5,
+   "jargon": 19,
+   "out-of-thumb": 9,
+   "small-target": 3,
+   "low-contrast": 3,
+   "lost-place": 2,
+   "unvisited": 2
+  }
+ },
+ {
+  "at": "2026-12-14T10:03:57.380Z",
+  "ease": 98,
+  "fails": 7,
+  "warns": 65,
+  "ease:newbie": 98,
+  "ease:impatient": 98,
+  "ease:rules-veteran": 98,
+  "ease:large-text": 99,
+  "taps:make-traveler": 3,
+  "taps:first-roll": 7,
+  "taps:take-damage": 6,
+  "taps:play-a-beat": 8,
+  "taps:rest-a-shift": 6,
+  "taps:look-up-push": 1,
+  "byPersona": {
+   "newbie": 98,
+   "impatient": 98,
+   "rules-veteran": 98,
+   "large-text": 99
+  },
+  "kinds": {
+   "a11y": 36,
+   "reading-level": 21,
+   "repeat-stall": 1,
+   "blocked": 6,
+   "no-primary": 4,
+   "small-target": 3,
+   "stall": 1,
+   "unvisited": 2
+  }
+ },
+ {
+  "at": "2026-12-14T10:06:46.629Z",
+  "ease": 99,
+  "fails": 1,
+  "warns": 65,
+  "ease:newbie": 99,
+  "ease:impatient": 99,
+  "ease:rules-veteran": 99,
+  "ease:large-text": 99,
+  "taps:make-traveler": 3,
+  "taps:first-roll": 7,
+  "taps:take-damage": 6,
+  "taps:play-a-beat": 8,
+  "taps:rest-a-shift": 6,
+  "taps:look-up-push": 1,
+  "byPersona": {
+   "newbie": 99,
+   "impatient": 99,
+   "rules-veteran": 99,
+   "large-text": 99
+  },
+  "kinds": {
+   "a11y": 36,
+   "reading-level": 21,
+   "repeat-stall": 1,
+   "no-primary": 4,
+   "small-target": 3,
+   "stall": 1,
+   "unvisited": 2
+  }
+ },
+ {
+  "at": "2026-12-14T10:15:52.967Z",
+  "ease": 99,
+  "fails": 0,
+  "warns": 65,
+  "ease:newbie": 99,
+  "ease:impatient": 99,
+  "ease:rules-veteran": 99,
+  "ease:large-text": 99,
+  "taps:make-traveler": 3,
+  "taps:first-roll": 7,
+  "taps:take-damage": 6,
+  "taps:play-a-beat": 8,
+  "taps:rest-a-shift": 6,
+  "taps:look-up-push": 1,
+  "byPersona": {
+   "newbie": 99,
+   "impatient": 99,
+   "rules-veteran": 99,
+   "large-text": 99
+  },
+  "kinds": {
+   "a11y": 36,
+   "reading-level": 21,
+   "repeat-stall": 1,
+   "no-primary": 4,
+   "small-target": 3,
+   "unvisited": 2
+  }
  }
 ]

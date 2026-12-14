@@ -2,13 +2,14 @@
 import { CACHE_VERSION } from "./core.js";
 import { startRouter } from "./router.js";
 import { applyTheme } from "./screens.js";
-import { Settings, set as setSetting, applyTextScale, applyWakeLock } from "./settings.js";
+import { Settings, set as setSetting, applyTextScale, applyWakeLock, watchTextRoom } from "./settings.js";
 import { showToast } from "./ui.js";
 import { icon } from "./icons.js";
 import { mountScene, splash } from "./scene.js";
 
 applyTheme();
 applyTextScale();
+watchTextRoom();
 mountScene();
 splash();
 

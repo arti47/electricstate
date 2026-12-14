@@ -70,7 +70,7 @@ export function homeScreen() {
     // Three tiles ask the question and lead. Under them, quietly: the shortcut for someone who
     // knows, and the guide for someone who wants to read first.
     wrap.append(el("a", { class: "btn btn-block", href: "#/create" }, "Just create a Traveler"),
-      el("p", { style: "margin-top:12px;text-align:center" }, el("a", { href: "#/tutorial" }, "New to the game? Read the first-session guide")));
+      el("p", { style: "margin-top:12px;text-align:center" }, el("a", { class: "tap-link", href: "#/tutorial" }, "New to the game? Read the first-session guide")));
   } else {
     const list = el("ul", { class: "list" });
     for (const c of chars) {

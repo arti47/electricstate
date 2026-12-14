@@ -57,6 +57,28 @@ export function applyTextScale() {
   document.documentElement.style.fontSize = `${Settings.textScale() * 100}%`;
 }
 
+/**
+ * How many lines of text wide the screen is, whatever made the text big: the app's own text
+ * size, the browser's, or zoom. Under about 18.5rem a row of four does not fit, so <html>
+ * carries `is-tight` (and `is-tighter` under 14rem) and the stylesheet reflows. A 1rem probe
+ * is watched, so a change of text size is seen without a reload.
+ */
+export function watchTextRoom() {
+  const probe = document.createElement("div");
+  probe.setAttribute("aria-hidden", "true");
+  probe.style.cssText = "position:absolute;left:-9999px;top:0;width:1rem;height:1px;visibility:hidden;pointer-events:none";
+  document.body.append(probe);
+  const check = () => {
+    const rem = probe.getBoundingClientRect().width || 16;
+    const room = document.documentElement.clientWidth / rem;
+    document.documentElement.classList.toggle("is-tight", room < 18.5);
+    document.documentElement.classList.toggle("is-tighter", room < 14);
+  };
+  check();
+  if ("ResizeObserver" in window) new ResizeObserver(check).observe(probe);
+  window.addEventListener("resize", check);
+}
+
 /** Keep the screen awake while the app is in front, if the player asked for it. */
 let wakeLock = null;
 export async function applyWakeLock() {

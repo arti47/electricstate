@@ -49,6 +49,7 @@ module.exports = {
       async run(u) {
         await toSheet(u);
         await u.tap("Take damage");
+        await u.wait(400);   // the damage dialog loads its module on first use
         await u.type("Damage", "1");
         await u.tap("Apply", { result: true });
         await u.expect("[data-bot=sheet-vitals]", "The sheet is back with the hit marked");
@@ -94,6 +95,25 @@ module.exports = {
     { use: "Health", not: ["hit points", "HP"] },
     { use: "neurocaster", not: ["headset", "VR helmet"] },
     { use: "Bliss", not: ["addiction meter"] }
+  ],
+  // Deliberate design, accepted with the owner (2026-12-14). Everything else stays a finding.
+  accept: [
+    // Choosing an archetype, a ready-made Traveler or a rules chapter is a choice among equals:
+    // the cards are the content, and Deal me one / In a hurry are the shortcuts.
+    { kind: "choice-overload", screen: "^create|^rules", why: "a picker of equals by design" },
+    { kind: "no-primary", screen: "^create|^rules", why: "a picker of equals by design" },
+    // The roster's one lit button heads the list it continues from; Play's lit choice sits under
+    // the beat it answers, and the page scrolls to the present.
+    { kind: "out-of-thumb", screen: "^home|^session", why: "the lit button follows what it answers" },
+    // The journal is ruled paper drawn as a gradient image: the checker measures its ink against
+    // the dark page behind the paper. On the paper itself every ink clears 4.5:1 (4.8 to 12.5, checked by hand).
+    { kind: "low-contrast", screen: "^session|^book", why: "measured against the page behind the paper" },
+    // Every game word is in the Rules glossary (52 words, pinned by a unit test) and each screen
+    // explains itself behind its ⓘ; the words are the book's own.
+    // With the dice tray open on a phone the sheet behind is inert (S43): its Roll dice button
+    // is under the tray on purpose, and cannot be pressed.
+    { kind: "blocked", screen: "^sheet", why: "the sheet is inert behind the open tray" },
+    { kind: "jargon", why: "the book's own words, defined in the glossary and each screen's ⓘ" }
   ],
   result: "[data-bot=roll-result], .toast, #screen",
   screens: ["Play", "Travelers", "Dice", "Rules", "Time"]

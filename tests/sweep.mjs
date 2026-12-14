@@ -522,13 +522,21 @@ await t("S36", "sharing out 16 points: a score left at 2 counts, so Next works o
 // ---------------------------------------------------------------- S37–S40 (found by the play-bots UI pictures)
 await t("S37", "at 200% text no screen scrolls sideways, and a screen's lit button stays on screen", { route: "dice" }, async ({ page, W }) => {
   for (const r of ["dice", "hazards", "driving", "create", "session", "time", "solo", "sheet/a1"]) {
-    await page.evaluate((h) => { document.documentElement.style.fontSize = "200%"; location.hash = "#/" + h; }, r); await W(500);
+    // a stylesheet, as the browser's own text size does — container queries in em missed this way
+    await page.evaluate((h) => { if (!document.getElementById("big")) document.head.append(Object.assign(document.createElement("style"), { id: "big", textContent: "html{font-size:200% !important}" })); location.hash = "#/" + h; }, r); await W(500);
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     expect(wide <= 0, `#/${r} at 200% text is ${wide}px wider than the screen`);
   }
   await page.evaluate(() => { location.hash = "#/dice"; }); await W(500);
   const bar = await page.locator("#screen .actionbar").boundingBox();
   expect(bar && bar.y + bar.height <= 844, `at 200% text the dice screen's Roll bar is off the bottom (top ${bar?.y})`);
+});
+await t("S41", "large text set by the browser from the first load: creation still fits", { seed: "cold" }, async ({ page, tap, W }) => {
+  await page.addInitScript(() => document.addEventListener("DOMContentLoaded", () => document.head.append(Object.assign(document.createElement("style"), { textContent: "html{font-size:200% !important}" }))));
+  await page.reload(); await W(900);
+  await tap(/^On my own/); await W(500);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(wide <= 0, `at 200% text from the first load, creation is ${wide}px wider than the screen`);
 });
 await t("S38", "the header clock never runs under the ⓘ", { route: "dice" }, async ({ page, W }) => {
   for (const w of [390, 1280]) {
@@ -550,6 +558,40 @@ await t("S40", "a phone on its side keeps most of the screen for the screen", { 
   await page.evaluate(() => scrollBy(0, 300)); await page.waitForTimeout(300);
   const px = await covered();
   expect(px / 390 <= 0.5, `sideways, after scrolling a little the bars still cover ${Math.round(px / 3.9)}% of the screen`);
+});
+
+// ---------------------------------------------------------------- S42–S44 (found by the play-bots UX personas)
+await t("S42", "from a Traveler's sheet a phone reaches the Travelers list and New Traveler", { route: "sheet/a1" }, async ({ page, tap, W }) => {
+  await tap(/^All Travelers$/); await W(400);
+  expect(await page.evaluate(() => location.hash) === "#/home", `All Travelers went to ${await page.evaluate(() => location.hash)}`);
+  expect(await page.getByRole("link", { name: /^New Traveler$/ }).isVisible(), "the Travelers list has no New Traveler");
+});
+await t("S43", "with the dice tray open on a phone the screen behind takes no taps; docked on a desktop it does", { route: "sheet/a1" }, async ({ page, W }) => {
+  await page.locator("#trayBtn").click(); await W(400);
+  expect(await page.evaluate(() => document.querySelector("#screen").inert), "the sheet behind the open tray is still live");
+  await page.locator("#tray [data-bot=tray-done]").click(); await W(300);
+  expect(!(await page.evaluate(() => document.querySelector("#screen").inert)), "closing the tray left the sheet inert");
+  await page.setViewportSize({ width: 1280, height: 800 }); await W(300);
+  await page.locator("#trayBtn").click(); await W(400);
+  expect(!(await page.evaluate(() => document.querySelector("#screen").inert)), "the docked tray made the screen beside it inert");
+});
+await t("S44", "the sheet's steppers and the first-session link are a fingertip wide", { route: "sheet/a1" }, async ({ page, W }) => {
+  const small = await page.evaluate(() => [...document.querySelectorAll(".vital-grid .stepper-btn")].map((e) => e.getBoundingClientRect()).filter((r) => r.width < 44 || r.height < 44).length);
+  expect(!small, `${small} sheet steppers are under 44px`);
+  await page.evaluate(() => { localStorage.clear(); location.hash = "#/home"; location.reload(); }); await W(1200);
+  const h = await page.getByRole("link", { name: /first-session guide/ }).boundingBox();
+  expect(h && h.height >= 44, `the first-session guide link is ${h?.height}px tall`);
+});
+
+await t("S45", "a double-tap on Take damage leaves the damage dialog open; a later tap outside still closes it", { route: "sheet/a1" }, async ({ page, W }) => {
+  const b = await page.getByRole("button", { name: /^Take damage$/ }).boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  await page.waitForSelector(".modal-backdrop");
+  await page.mouse.click(8, 120);   // the second tap of a double-tap, on the backdrop
+  await W(300);
+  expect(await page.locator(".modal-backdrop").count() === 1, "a double-tap opened the damage dialog and closed it again");
+  await W(500); await page.mouse.click(8, 120); await W(400);
+  expect(await page.locator(".modal-backdrop").count() === 0, "a tap outside the dialog no longer closes it");
 });
 
 // ---------------------------------------------------------------- report

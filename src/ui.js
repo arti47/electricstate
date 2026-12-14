@@ -73,7 +73,10 @@ export function modal({ title, body, actions = [], dismissible = true, tone = ""
 
     backdrop.append(box);
     if (dismissible) dragToDismiss(box, () => close(undefined));
-    backdrop.addEventListener("mousedown", (e) => { if (dismissible && e.target === backdrop) close(undefined); });
+    // A double-tap on the button that opened this lands its second tap on the backdrop: for
+    // the first moment the backdrop ignores taps, so the dialog does not close as it opens.
+    const openedAt = performance.now();
+    backdrop.addEventListener("mousedown", (e) => { if (dismissible && e.target === backdrop && performance.now() - openedAt > 450) close(undefined); });
     box.addEventListener("keydown", (e) => {
       if (e.key === "Escape" && dismissible) { e.stopPropagation(); close(undefined); }
       if (e.key !== "Tab") return;

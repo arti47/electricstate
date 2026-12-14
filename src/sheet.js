@@ -242,6 +242,9 @@ function build(ch, rerender) {
     // Deleting lives behind ⋯, and is undoable from the toast rather than confirmed first.
     el("div", { class: "titled" },
       el("h1", {}, ch.name || "Unnamed"),
+      // The roster (and New Traveler) had no way in on a phone once play began: the Traveler
+      // tab opens a sheet, and the sheet's back goes to Play.
+      el("a", { class: "icon-btn more-btn has-text", href: "#/home" }, icon("traveler", { size: 20 }), el("span", { class: "more-text" }, "All Travelers")),
       moreMenu([{
         label: "Delete Traveler", danger: true,
         run: () => {
