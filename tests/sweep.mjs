@@ -487,6 +487,27 @@ await t("S34", "Words shows its two words where you tapped it — every time", {
   }
 });
 
+// ---------------------------------------------------------------- S35 (found by the play-bots health soak)
+const longBook = (() => {
+  const j = [];
+  for (let ch = 1; ch <= 20; ch++) {
+    j.push({ id: `c${ch}`, kind: "chapter", n: ch, text: `Stop ${ch}`, session: ch });
+    for (let i = 0; i < 40; i++) j.push({ id: `b${ch}-${i}`, kind: "beat", text: `Chapter ${ch} line ${i}`, session: ch });
+  }
+  return { ...SEEDS.mid, campaigns: { c1: { ...SEEDS.mid.campaigns.c1, sessionNo: 21, journal: j } } };
+})();
+await t("S35", "a twenty-chapter book stays light, and an old chapter opens to its lines", { seed: longBook, route: "book" }, async ({ page, W }) => {
+  // lines drawn, not elements: each line is one small item, so the cost is the count
+  const drawn = await page.locator("#screen ol.journal > li").count();
+  expect(drawn <= 41, `the book draws ${drawn} lines up front for twenty chapters of 40 (only the newest should be drawn)`);
+  expect(await page.getByText("Chapter 20 line 39").isVisible(), "the newest chapter is not open");
+  for (const n of [3, 7]) {
+    expect(!(await page.getByText(`Chapter ${n} line 0`).count()), `chapter ${n} is drawn before anyone opens it`);
+    await page.getByText(`Chapter ${n}: Stop ${n}`).click(); await W(300);
+    expect(await page.getByText(`Chapter ${n} line 0`).isVisible(), `opening chapter ${n} did not show its lines`);
+  }
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

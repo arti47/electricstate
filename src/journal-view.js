@@ -351,11 +351,20 @@ function buildBook(rerender) {
     empty
       ? el("a", { class: "btn btn-primary", href: "#/session" }, "Start playing")
       : el("button", { class: "btn btn-primary", type: "button", onclick: () => downloadBook(name) }, "Save the book as a file")));
-  for (const c of parts) {
-    wrap.append(el("section", { class: "card book-chapter" },
-      el("h2", {}, c.n ? `Chapter ${c.n}: ${c.title}` : c.title),
-      el("ol", { class: "journal is-read" }, ...c.entries.map((e) => entryView(e, rerender, { readOnly: true })))));
-  }
+  // A long Journey is thousands of lines: drawing every one at once grew this page past
+  // 13,000 elements by session twenty (the health soak). Each chapter is a fold that draws
+  // its lines the first time it is opened; the newest starts open. The saved file has it all.
+  parts.forEach((c, i) => {
+    const list = el("ol", { class: "journal is-read" });
+    const fold = el("details", { class: "card book-chapter", open: i === parts.length - 1 },
+      el("summary", {}, el("h2", {}, c.n ? `Chapter ${c.n}: ${c.title}` : c.title),
+        el("span", { class: "faint" }, ` ${c.entries.length} line${c.entries.length === 1 ? "" : "s"}`)),
+      list);
+    const draw = () => { if (fold.open && !list.childElementCount) list.append(...c.entries.map((e) => entryView(e, rerender, { readOnly: true }))); };
+    fold.addEventListener("toggle", draw);
+    draw();
+    wrap.append(fold);
+  });
   return wrap;
 }
 
