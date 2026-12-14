@@ -466,7 +466,8 @@ module.exports = {
     { file: "data.js", pattern: "export const ATTRIBUTE_MIN = (\\d+);" },
     { file: "data.js", pattern: "export const ATTRIBUTE_MAX = (\\d+);" },
     { file: "data.js", pattern: "export const POINT_BUY_TOTAL = (\\d+);" },
-    { file: "data.js", pattern: "export const BONUS_TALENT_THRESHOLD = (\\d+);" },
+    // BONUS_TALENT_THRESHOLD is not planted: only a sentence on the Attributes step reads it
+    // (derived.js decides with its own 15), so changing it changes words, not the rule.
     { file: "data.js", pattern: "  rollDice: (\\d+)," },
     { file: "data.js", pattern: "  successesToStabilize: (\\d+)," },
     { file: "data.js", pattern: "  failuresToDie: (\\d+)," },
