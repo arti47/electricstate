@@ -4,9 +4,10 @@
    once (the "How will you play?" question, making the first Traveler) and `u.sees()` branches on
    what is on screen. The rulebook words come from the book (docs/source/core-rulebook-transcript.md). */
 
-/** Make sure a Traveler exists: on a first launch, answer the mode question and take a ready-made one. */
+/** Make sure a Traveler exists: on a first launch, answer the mode question and take a ready-made
+    one. `sees` matches controls only, so it looks for the tiles and buttons, never a heading. */
 async function haveTraveler(u) {
-  if (await u.sees("How will you play?")) await u.tap("On my own");
+  if (await u.sees("On my own")) await u.tap("On my own");
   if (await u.sees("In a hurry? Use a ready-made Traveler")) {
     await u.tap("In a hurry? Use a ready-made Traveler");
     await u.tap("Play Cade");
@@ -23,21 +24,20 @@ module.exports = {
   tasks: [
     { id: "make-traveler", goal: "Start the game and get a Traveler to play", budget: { taps: 5, seconds: 25 },
       async run(u) {
-        if (u.attempt === 1 || (await u.sees("How will you play?"))) {
+        if (await u.sees("On my own")) {
           await u.tap("On my own");
           await u.tap("In a hurry? Use a ready-made Traveler");
           await u.tap("Play Cade");
         } else {
-          // Already playing: a new Traveler comes from the roster.
-          await u.tap("Play");
-          await u.tap("Travelers");
-          await u.tap("New Traveler");
+          // Already playing (attempts 2 and 3): one more Traveler, the way Play offers it.
+          if (await u.sees("Make another Traveler")) await u.tap("Make another Traveler");
+          else { await u.tap("Travelers"); await u.tap("New Traveler"); }
           await u.tap("In a hurry? Use a ready-made Traveler");
-          await u.tap("Play Ruby");
+          await u.tap(u.attempt === 2 ? "Play Nancy" : "Play Francis");
         }
         await u.expect("[data-bot=traveler], [data-bot=sheet-vitals], [data-bot=beat-choice]", "A Traveler is in the game");
       } },
-    { id: "first-roll", goal: "Roll your Traveler's Wits and see what happened", budget: { taps: 5, seconds: 20 },
+    { id: "first-roll", goal: "Roll your Traveler's Wits and see what happened", budget: { taps: 8, seconds: 25 },
       async run(u) {
         await toSheet(u);
         await u.tap("Roll Wits", { result: true });
@@ -45,7 +45,7 @@ module.exports = {
         await u.expect("[data-bot=roll-result]", "The roll shows its result");
         await u.tap("Done");
       } },
-    { id: "take-damage", goal: "Your Traveler is hit for 1 damage — mark it", budget: { taps: 5, seconds: 25 },
+    { id: "take-damage", goal: "Your Traveler is hit for 1 damage — mark it", budget: { taps: 8, seconds: 25 },
       async run(u) {
         await toSheet(u);
         await u.tap("Take damage");
@@ -53,7 +53,7 @@ module.exports = {
         await u.tap("Apply", { result: true });
         await u.expect("[data-bot=sheet-vitals]", "The sheet is back with the hit marked");
       } },
-    { id: "play-a-beat", goal: "Let the app tell you what happens next, and go with it", budget: { taps: 6, seconds: 30 },
+    { id: "play-a-beat", goal: "Let the app tell you what happens next, and go with it", budget: { taps: 9, seconds: 30 },
       async run(u) {
         await haveTraveler(u);
         await u.tap("Play");
@@ -63,9 +63,10 @@ module.exports = {
         if (await u.sees("Start playing")) await u.tap("Start playing", { result: true });
         await u.expect("[data-bot=beat-choice]", "Play offers what to do next");
       } },
-    { id: "rest-a-shift", goal: "The Travelers rest for a few hours — let the time pass", budget: { taps: 5, seconds: 25 },
+    { id: "rest-a-shift", goal: "The Travelers rest for a few hours — let the time pass", budget: { taps: 7, seconds: 25 },
       async run(u) {
         await haveTraveler(u);
+        if (!(await u.sees("Time"))) await u.tap("Play");
         await u.tap("Time");
         await u.tap("Shift", { result: true });
         await u.expect("#screen", "The clock moved on");

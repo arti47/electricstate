@@ -3035,6 +3035,8 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
    second row; Time's bar drops the shift name its big clock already shows; the helper row
    drops its icons so "Ask the deck" fits. */
 #hclock { min-height: var(--tap); display: inline-flex; align-items: center; }
+/* …and the id must not beat [hidden]: before a Journey the clock is an empty, nameless link. */
+#hclock[hidden] { display: none; }
 @media (max-width: 360px) {
   /* seven 44px knobs fit 320px with no gap; centring an overflowing row hid its first knob */
   .visor { justify-content: flex-start; gap: 0; padding: 0 4px; }
