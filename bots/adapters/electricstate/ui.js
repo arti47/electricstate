@@ -17,7 +17,7 @@ const themeInit = (theme) => `(() => {
   };
 })();`;
 
-const MASK = [".portrait", ".toast", "#modalRoot .toast", ".log-time", "time", ".sky", ".scene-band", ".screen-band"];
+const MASK = [".portrait", ".toast", ".log-who", ".t-node"];
 const PLAY_MASK = [".journal", ".beat", ".jnow", ".beat-now", ".solo-card", ".playing-card", ".mirror", ".rolled-list"];
 
 async function lit(u, re) {
@@ -56,6 +56,9 @@ module.exports = {
   mask: MASK,
 
   async setup(u) {
+    // The table is made with the dice pinned (every draw the lowest), so the rolled Journey,
+    // vehicle and route come out the same on every run and the pictures stay comparable.
+    await u.dice(Array(600).fill([6, 1]));
     await pregen(u);
     await pregen(u);
     await u.go("journey"); await u.wait(300);
@@ -64,17 +67,22 @@ module.exports = {
     await u.go("tension"); await u.wait(300);
     if (await u.has("tension-roll")) { await u.tap("tension-roll"); await u.wait(300); }
     await closeAll(u);
+    await u.eval(() => { window.__esDice = []; });
     await u.go("session");
   },
 
   screens: [
     { name: "First run", storage: false, async open(u) { await u.go("home"); await u.wait(500); } },
     screen("Travelers", "home"),
-    screen("Play", "session", { mask: PLAY_MASK }),
+    // Play scrolls itself to the newest line on arrival; let it settle, then read from the top.
+    { name: "Play", mask: PLAY_MASK, async open(u) {
+      await u.go("session"); await u.wait(900); await closeAll(u);
+      await u.eval(() => scrollTo(0, 0)); await u.wait(200);
+    } },
     { name: "Traveler sheet", async open(u) { await u.go(`sheet/${await firstTraveler(u)}`); await u.wait(400); } },
     { name: "Sheet, drawers open", async open(u) {
       await u.go(`sheet/${await firstTraveler(u)}`); await u.wait(300);
-      await u.page.evaluate(() => document.querySelectorAll("#screen details").forEach((d) => { d.open = true; }));
+      await u.page.evaluate(() => document.querySelectorAll("#screen details:not(.explain)").forEach((d) => { d.open = true; }));
       await u.wait(300);
     } },
     { name: "Creation", async open(u) { await u.go("create"); await u.wait(400); } },
@@ -103,7 +111,12 @@ module.exports = {
     screen("Time", "time"),
     screen("Tension", "tension"),
     screen("Solo tools", "solo", { mask: [".playing-card", ".deck-stack"] }),
-    screen("GM tools", "gm"),
+    { name: "GM tools", async open(u) {
+      // The bots play solo, so the GM screen is switched off: switch it on the way a person would.
+      await u.go("gm"); await u.wait(300);
+      await lit(u, /^Turn it on$/);
+      await u.go("gm"); await u.wait(400); await closeAll(u);
+    } },
     screen("Rules", "rules"),
     screen("Running a session", "play"),
     screen("Tutorial", "tutorial"),

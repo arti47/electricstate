@@ -519,6 +519,39 @@ await t("S36", "sharing out 16 points: a score left at 2 counts, so Next works o
   expect(await next.isEnabled(), `16 points spent with Strength left at 2, but Next stays blocked: "${(await page.locator(".actionbar").innerText()).replace(/\s+/g, " ")}"`);
 });
 
+// ---------------------------------------------------------------- S37–S40 (found by the play-bots UI pictures)
+await t("S37", "at 200% text no screen scrolls sideways, and a screen's lit button stays on screen", { route: "dice" }, async ({ page, W }) => {
+  for (const r of ["dice", "hazards", "driving", "create", "session", "time", "solo", "sheet/a1"]) {
+    await page.evaluate((h) => { document.documentElement.style.fontSize = "200%"; location.hash = "#/" + h; }, r); await W(500);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(wide <= 0, `#/${r} at 200% text is ${wide}px wider than the screen`);
+  }
+  await page.evaluate(() => { location.hash = "#/dice"; }); await W(500);
+  const bar = await page.locator("#screen .actionbar").boundingBox();
+  expect(bar && bar.y + bar.height <= 844, `at 200% text the dice screen's Roll bar is off the bottom (top ${bar?.y})`);
+});
+await t("S38", "the header clock never runs under the ⓘ", { route: "dice" }, async ({ page, W }) => {
+  for (const w of [390, 1280]) {
+    await page.setViewportSize({ width: w, height: 844 }); await W(300);
+    const [c, i] = await page.evaluate(() => [document.querySelector("#hclock"), document.querySelector(".explain.is-lead > summary")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.right]; }));
+    expect(c[1] <= i[0], `at ${w}px the clock ends at ${Math.round(c[1])}px, under the ⓘ starting at ${Math.round(i[0])}px`);
+  }
+});
+await t("S39", "in the light theme the helmet panel has dark glass behind its words", { route: "neuro", scheme: "light", settings: { ...SETTINGS_ALL_ON, theme: "light" } }, async ({ page }) => {
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector(".neuro-glass"), "::before").backgroundColor);
+  const a = Number((bg.match(/rgba?\(([^)]+)\)/)?.[1] || "").split(",")[3] ?? 1);
+  const lum = (bg.match(/\d+/g) || [255, 255, 255]).slice(0, 3).reduce((s, n) => s + Number(n), 0) / 3;
+  expect(lum < 60 && a >= 0.5, `the helmet panel's words sit on "${bg}" — pale sky shows through`);
+});
+await t("S40", "a phone on its side keeps most of the screen for the screen", { route: "dice", w: 844, h: 390 }, async ({ page }) => {
+  // the bars a person cannot scroll away: the top block, the screen's action bar, the tabs
+  const covered = () => page.evaluate(() => [".topbar", "#screen .actionbar", ".tabbar"].map((q) => document.querySelector(q)).filter(Boolean)
+    .reduce((s, e) => { const r = e.getBoundingClientRect(); return s + Math.max(0, Math.min(r.bottom, innerHeight) - Math.max(r.top, 0)); }, 0));
+  await page.evaluate(() => scrollBy(0, 300)); await page.waitForTimeout(300);
+  const px = await covered();
+  expect(px / 390 <= 0.5, `sideways, after scrolling a little the bars still cover ${Math.round(px / 3.9)}% of the screen`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

@@ -3063,3 +3063,55 @@ html[data-route="neuro"] .helmet.is-lost svg { filter: drop-shadow(0 0 6px var(-
 .book-chapter > summary { cursor: pointer; list-style: none; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-height: var(--tap); }
 .book-chapter > summary::-webkit-details-marker { display: none; }
 .book-chapter > summary h2 { margin: 0; }
+
+/* ============================================================ UI-check fixes (play-bots 1.7 ui)
+   Found by the approved-picture checks: four layout problems no earlier probe looked at. */
+
+/* (2) The header's ⓘ is fixed beside the dice and settings; the clock is in the flow, so it
+   ran under the ⓘ. The actions keep the ⓘ's room whenever a screen has one. */
+html:has(.explain.is-lead) .header-actions { padding-left: 42px; }
+
+/* (3) The helmet panel sits on the scene's sky, which is pale by day in the light theme:
+   a dark glass behind its own words, in both themes. */
+.neuro-glass::before {
+  content: ""; position: absolute; z-index: -1; inset: 34px 9% 10px;
+  background: rgba(3, 12, 16, .66); border-radius: 12px;
+}
+
+/* (1) Large text (the browser's, or the app's own text size): a row of four does not fit at
+   200%, and grids of 1fr never shrink below their words, so the page scrolled sideways.
+   Measured in em of the page, so this follows the text, not the device. */
+/* The containers are the screen and the header, never body: containment on body stops its
+   overflow passing to the viewport, and body turns into a scroller that breaks every sticky bar. */
+#screen { container: page / inline-size; }
+.app-header { container: hdr / inline-size; }
+@container hdr (max-width: 19.5em) { .hclock span { display: none; } }
+@container page (max-width: 19.5em) {
+  .attr-pick, .haz-pick, .stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .arch-deal, .arch-grid, .jtools { grid-template-columns: minmax(0, 1fr); }
+  .actionbar-inner { flex-wrap: wrap; }
+  .actionbar .btn { flex: 1 1 40%; }
+  .proc-rail { flex-wrap: wrap; }
+  .card-row, .art-row { flex-wrap: wrap; }
+  /* A wrapped bar is taller than the spacer that keeps it off the last card: it scrolls with
+     the page instead of covering it. */
+  .actionbar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); margin: 0 -16px; }
+  .actionbar-spacer { display: none; }
+}
+
+/* (4) A phone on its side has about 390px of height: header, vitals, the action bar and the
+   tabs left little more than a third for the screen. The top block and the action bar scroll with
+   the page there; the tabs stay. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .topbar { position: static; }
+  .actionbar { position: sticky; bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); margin: 0 -16px; }
+  .actionbar-spacer { display: none; }
+}
+/* Long words at large text: the solo phase pills and the bar's lead label wrap or clip
+   inside their own box instead of poking out of it. */
+.proc-step { min-width: 0; overflow-wrap: anywhere; }
+.actionbar .pool { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.actionbar .pool small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* With the ⓘ given its room, a phone header is tight: away from Play (where there is no title)
+   the clock shows its dial only, and the screen's title stays whole. The link keeps its name. */
+@media (max-width: 479px) { html:not([data-route="session"]) .hclock span { display: none; } }
