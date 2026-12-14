@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const F = require("./flows");
 const R = require("./referee");
+const P = require("./pages");
 
 const MODES = ["solo", "p2-gm", "p3-gm", "p4-gm", "p2-co", "p3-co", "p4-co"];   // append only: seeds follow the index
 
@@ -23,23 +24,26 @@ const CHECKED_EXTRA = [
   { id: "vitals-bounds", rule: "Health and Hope stay between 0 and their maximum; Bliss never below Permanent Bliss", cite: R.CITE["vitals-bounds"] }
 ];
 const CHECKED = new Set(["roll-success", "push", "gear-dice", "health-formula", "hope-formula", "bliss-lose-condition",
-  "tension-starting", "tension-reducing", "incapacitated-death-rolls", "recovery", "breakdown"]);
+  "tension-starting", "tension-reducing", "incapacitated-death-rolls", "recovery", "breakdown",
+  // checked by the rules checks (rulebook.js): creation through the wizard, death rolls with set dice
+  "attributes-roll", "attributes-range", "attributes-bonus-talent", "attributes-point-buy", "talents-starting", "archetype-one-per-group"]);
 const MANUAL = /^(setting-|scenario-|solo-npc-|threat-|stop-|preparing-stops|improvising|playing-|starting-a-session|description|name|dream|flaw|talent-invent|personal-|journey-(starting|route)|solo-(core|preparations|goals|playing|encounters|start|journey))/;
 
 function inventory() {
   let entries = [];
   try { entries = JSON.parse(fs.readFileSync(path.join(__dirname, "../../../docs/coverage.json"), "utf8")).entries; } catch (_) { entries = []; }
   const rules = entries.map((e) => {
-    const base = { id: e.id, rule: e.summary, cite: e.source };
+    const base = { id: e.id, rule: e.summary, cite: P.fromSource(e.source) };
     if (CHECKED.has(e.id)) return { ...base, status: "checked" };
     if (e.status === "deliberately-omitted") return { ...base, status: "manual", why: "Not built in the app (deliberately omitted — see docs/coverage.json)" };
     if (MANUAL.test(e.id)) return { ...base, status: "manual", why: "Table content, narration or GM judgement: no number on screen to re-work" };
     return { ...base, status: "gap", why: "No bot flow or referee check yet" };
   });
-  return [...rules, ...CHECKED_EXTRA.map((r) => ({ ...r, status: "checked" })),
+  return [...rules, ...CHECKED_EXTRA.map((r) => ({ ...r, cite: P.fromSource(r.cite), status: "checked" })),
+    { id: "instant-kill", rule: "Damage of twice maximum Health or more in one hit kills outright", cite: P.cite(5431), status: "checked" },
     // The check exists in flows.rollHere, but the ready-made Travelers carry no gear with a bonus,
     // so no bot reaches it until a flow buys or finds such gear.
-    { id: "push-gear-wear", rule: "After a push, each 1 on a gear die lowers that gear's bonus by one", cite: R.CITE["push-gear-wear"], status: "gap", why: "Ready-made Travelers hold no gear with a bonus; needs a Buy-gear flow" }];
+    { id: "push-gear-wear", rule: "After a push, each 1 on a gear die lowers that gear's bonus by one", cite: P.fromSource(R.CITE["push-gear-wear"]), status: "gap", why: "Ready-made Travelers hold no gear with a bonus; needs a Buy-gear flow" }];
 }
 
 const players = (ctx) => ctx.bots.filter((b) => b.role === "player");
@@ -75,6 +79,16 @@ module.exports = {
   },
 
   rules: inventory(),
+
+  // Rules checks (npx play-bots rules): dice fairness, the book's examples and edge values with set
+  // dice, random Travelers made through the wizard, planted number changes. See rulebook.js.
+  rulebook: require("./rulebook"),
+
+  // UI checks (npx play-bots ui): every main screen as approved pictures. See ui.js.
+  ui: require("./ui"),
+
+  // UX bots (npx play-bots ux): repeatable tasks by visible label, the book's own words. See ux.js.
+  ux: require("./ux"),
 
   // Planted bugs: each must be caught by its rule's check (npx play-bots mutate).
   mutants: [

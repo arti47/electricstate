@@ -1,0 +1,99 @@
+/* UX bots (npx play-bots ux): tasks a person does, by visible label only, with budgets. Every task
+   is repeatable — the newbie does each one three times on one device, the app reopened in between
+   with its storage kept — so a task never assumes it is the first: `u.attempt` skips what happens
+   once (the "How will you play?" question, making the first Traveler) and `u.sees()` branches on
+   what is on screen. The rulebook words come from the book (docs/source/core-rulebook-transcript.md). */
+
+/** Make sure a Traveler exists: on a first launch, answer the mode question and take a ready-made one. */
+async function haveTraveler(u) {
+  if (await u.sees("How will you play?")) await u.tap("On my own");
+  if (await u.sees("In a hurry? Use a ready-made Traveler")) {
+    await u.tap("In a hurry? Use a ready-made Traveler");
+    await u.tap("Play Cade");
+  }
+}
+/** The Traveler's sheet, from wherever the app opened. */
+async function toSheet(u) {
+  await haveTraveler(u);
+  await u.tap("Traveler");
+}
+
+module.exports = {
+  firstLaunch: true,
+  tasks: [
+    { id: "make-traveler", goal: "Start the game and get a Traveler to play", budget: { taps: 5, seconds: 25 },
+      async run(u) {
+        if (u.attempt === 1 || (await u.sees("How will you play?"))) {
+          await u.tap("On my own");
+          await u.tap("In a hurry? Use a ready-made Traveler");
+          await u.tap("Play Cade");
+        } else {
+          // Already playing: a new Traveler comes from the roster.
+          await u.tap("Play");
+          await u.tap("Travelers");
+          await u.tap("New Traveler");
+          await u.tap("In a hurry? Use a ready-made Traveler");
+          await u.tap("Play Ruby");
+        }
+        await u.expect("[data-bot=traveler], [data-bot=sheet-vitals], [data-bot=beat-choice]", "A Traveler is in the game");
+      } },
+    { id: "first-roll", goal: "Roll your Traveler's Wits and see what happened", budget: { taps: 5, seconds: 20 },
+      async run(u) {
+        await toSheet(u);
+        await u.tap("Roll Wits", { result: true });
+        await u.tap("Roll", { result: true });
+        await u.expect("[data-bot=roll-result]", "The roll shows its result");
+        await u.tap("Done");
+      } },
+    { id: "take-damage", goal: "Your Traveler is hit for 1 damage — mark it", budget: { taps: 5, seconds: 25 },
+      async run(u) {
+        await toSheet(u);
+        await u.tap("Take damage");
+        await u.type("Damage", "1");
+        await u.tap("Apply", { result: true });
+        await u.expect("[data-bot=sheet-vitals]", "The sheet is back with the hit marked");
+      } },
+    { id: "play-a-beat", goal: "Let the app tell you what happens next, and go with it", budget: { taps: 6, seconds: 30 },
+      async run(u) {
+        await haveTraveler(u);
+        await u.tap("Play");
+        // Play's setup ladder first (a second Traveler, the Journey, Tension), then the story.
+        if (await u.sees("Carry on with one")) await u.tap("Carry on with one");
+        if (await u.sees("Roll the rest")) { await u.tap("Roll the rest"); await u.tap("Play"); }
+        if (await u.sees("Start playing")) await u.tap("Start playing", { result: true });
+        await u.expect("[data-bot=beat-choice]", "Play offers what to do next");
+      } },
+    { id: "rest-a-shift", goal: "The Travelers rest for a few hours — let the time pass", budget: { taps: 5, seconds: 25 },
+      async run(u) {
+        await haveTraveler(u);
+        await u.tap("Time");
+        await u.tap("Shift", { result: true });
+        await u.expect("#screen", "The clock moved on");
+      } },
+    { id: "look-up-push", goal: "Find out what pushing a roll means", budget: { taps: 4, seconds: 25 },
+      async run(u) {
+        await u.tap("Reference");
+        if (!(await u.sees("Rules"))) await u.tap("Rules");
+        await u.type("Search rules", "push");
+        await u.expect(".rule-entry, .rules-group", "A rule about pushing is on screen");
+      } }
+  ],
+  interruptTasks: 2,
+  jargon: [
+    { word: "D66", plain: "two dice read as tens and ones (11–66)" },
+    { word: "Bliss", plain: "how far the network has hooked a Traveler" },
+    { word: "Tension", plain: "how much one Traveler grates on another" },
+    { word: "Stop", plain: "a place on the road where a story happens" },
+    { word: "Shift", plain: "a quarter of a day" }
+  ],
+  // The book's own words, and what the app must not call them instead. Only words the book never
+  // uses are listed: it does say campaign, enemy, monster, adventure and scenario, so those stay legal.
+  terms: [
+    { use: "Traveler", not: ["player character", "adventurer"] },
+    { use: "Health", not: ["hit points", "HP"] },
+    { use: "neurocaster", not: ["headset", "VR helmet"] },
+    { use: "Bliss", not: ["addiction meter"] }
+  ],
+  result: "[data-bot=roll-result], .toast, #screen",
+  screens: ["Play", "Travelers", "Dice", "Rules", "Time"]
+};

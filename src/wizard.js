@@ -105,7 +105,12 @@ function stepAttributes(rerender) {
   // screen is only ever the roll (or Next).
   const method = el("div", { class: "seg", role: "group", "aria-label": "How to get your scores", style: "margin-bottom:12px" },
     el("button", { type: "button", class: "seg-item" + (draft.method === "roll" ? " is-on" : ""), "aria-pressed": String(draft.method === "roll"), onclick: () => { draft.method = "roll"; rerender(); } }, "Roll the scores"),
-    el("button", { type: "button", class: "seg-item" + (draft.method === "buy" ? " is-on" : ""), "aria-pressed": String(draft.method === "buy"), onclick: () => { draft.method = "buy"; draft.rolled = null; rerender(); } }, `Share out ${POINT_BUY_TOTAL} points`));
+    el("button", { type: "button", class: "seg-item" + (draft.method === "buy" ? " is-on" : ""), "aria-pressed": String(draft.method === "buy"), onclick: () => {
+      // Every score starts at the floor it shows, so a 2 left untouched counts as chosen.
+      draft.method = "buy"; draft.rolled = null;
+      draft.attributes = Object.fromEntries(ATTRIBUTES.map((a) => [a.id, ATTRIBUTE_MIN]));
+      rerender();
+    } }, `Share out ${POINT_BUY_TOTAL} points`));
   wrap.append(method);
 
   if (draft.method === "roll") {

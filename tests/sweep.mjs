@@ -508,6 +508,17 @@ await t("S35", "a twenty-chapter book stays light, and an old chapter opens to i
   }
 });
 
+// ---------------------------------------------------------------- S36 (found by the play-bots rules checks)
+await t("S36", "sharing out 16 points: a score left at 2 counts, so Next works once 16 are spent", { seed: "fresh", route: "create" }, async ({ page, tap, W }) => {
+  await tap(/^Deal me one$/); await tap(/^Next$/);
+  await tap(/^Share out 16 points$/);
+  // 8 raises from four 2s make 16; Strength is never touched and stays at 2
+  for (const [a, n] of [["Agility", 4], ["Wits", 2], ["Empathy", 2]])
+    for (let i = 0; i < n; i++) { await page.getByRole("button", { name: `Raise ${a}` }).click(); await W(60); }
+  const next = page.locator(".actionbar .btn-primary").last();
+  expect(await next.isEnabled(), `16 points spent with Strength left at 2, but Next stays blocked: "${(await page.locator(".actionbar").innerText()).replace(/\s+/g, " ")}"`);
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
