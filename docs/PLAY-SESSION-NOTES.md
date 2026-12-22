@@ -33,3 +33,15 @@ that tests everything after each reply, not the game.
 - **4, 5, 6:** every choice says what it does; Talk it down is lit at the crisis; "Deal with it" is "Play it out".
 - **7, 8:** the scene asks what the card means, and the dice ask what the Traveler is doing.
 - **Still open:** 10, 11, 12, 13, and the opening line that says "You are still heading for" before the trip has begun.
+
+## Round 2, 2026-12-22 (Pascal and Willy)
+
+| # | Where | What the player said or did | Status |
+|---|---|---|---|
+| 14 | Journey setup | Rolled the trip by hand, thought it was finished, had no vehicle. "Roll the rest not obvious." | open |
+| 15 | Play, before the story | "Nothing to drive": "Is this supposed to be?" The button only says "The Journey". | open |
+| 16 | Play, before the story | Thought something had to be typed before **Start playing**. | fixed, es-v103 |
+| 17 | Writing box | **Answer** and **Write freely**: "not intuitive to know when to choose what". | fixed, es-v103 |
+| 18 | Play | "Why ignore Willy's move?" The label showed where there was nothing to roll. | fixed, es-v103 |
+| 19 | Opening line | "Unusually hot or cold" is printed as an either/or. | open |
+| 20 | Play | Three places to look, and a written line appeared above its scene. | fixed, es-v103 |

@@ -34,7 +34,7 @@ into a written story.
 3. **Decide what they do.** If it could go wrong, **Roll for it** → pick the attribute → **Roll**.
    If it couldn't go wrong, it just works.
 4. **Read the dice.** One **6** is enough. No 6? You may **Push** once. It costs Hope for every 1.
-5. **Done**, then write one line in **What does that look like?** → **Write**.
+5. **Done**. If you like, write one line in **What does that look like?** → **Write (optional)**.
 6. **Next thing that happens**.
 
 **6. Let the trouble grow**
@@ -48,7 +48,7 @@ into a written story.
 - **Talk it through** → **Good**.
 - **End the session** → **Debrief** → choose what each one learned → **Improvement roll** → **Good**.
 - **End the Journey** → read the dice → **Tell it**.
-- The **‹** arrow → **Write freely** → write how it ends → **Add to the journal**.
+- The **‹** arrow → **Write a line (optional)** → write how it ends → **Add to the journal**.
 
 **8. Read it back**
 - **Book** → open each part. **Save the book as a file** keeps a copy.
@@ -66,8 +66,8 @@ Decide what they do first. That tells you. The dice panel asks you the same thin
 
 ## When I'm stuck
 
-- **Tap Words.** Two random words. Join them to something already in your story.
-- **Tap Ask the deck.** Any yes or no question. Red is yes, black is no.
+- **Tap Stuck for ideas?**, then **Words**. Two random words. Join them to something already in your story.
+- **Tap Stuck for ideas?**, then **Ask the deck**. Any yes or no question. Red is yes, black is no.
 - **Look back.** Use a person, an object or a secret you already have. The best answers do.
 - **Tap Time passes.** If nothing comes, let the trouble move.
 

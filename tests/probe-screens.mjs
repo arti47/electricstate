@@ -30,6 +30,9 @@ for (const route of ["session", "solo", "gm", "journey", "time", "tension", "she
       return { h: location.hash, x: t.textContent.trim().slice(0, 30), head };
     });
     seen.push(`${r.h.replace("#/","")}:${r.x}${r.head ? " ["+r.head+"]" : ""}`);
+    // A Traveler can die of a bad roll and be sent to creation, where nothing is lit until an
+    // archetype is chosen (excused in probe-lit too): the walk ends there, it is not stuck.
+    if (!r.x && r.h.startsWith("#/create") && route !== "create") break;
     if (!r.x) { dead.push(`#/${route} → ${seen.join(" → ")}`); break; }
     await p.click('[data-w="1"]', { timeout: 3000 }).catch(() => seen.push("clickfail"));
     await p.evaluate(() => document.querySelectorAll("[data-w]").forEach((e) => e.removeAttribute("data-w")));

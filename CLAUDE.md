@@ -968,3 +968,15 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
   - `meaningQuestion()` asks what the card means ("How does Floyd make things worse, a little?")
     from `director.about` and `card.tilt`. The dice ask **What is <name> doing?** with `DOING`
     under each attribute.
+- **Coached game, round 2 (es-v103) — Play has one place to look.** Pinned in S52–S54. The journal
+  page above the beat, the beat, and an always-open writing box were three; a line you wrote landed
+  above the scene it answered. Now `buildJournal()` draws the strip, **Read back** (a fold, drawn
+  when opened, holding everything before the present), one card (`.jnow`: the beat and, on paper
+  inside it, whatever was rolled or written since it began), the choices, then two quiet buttons:
+  **Write a line (optional)** and **Stuck for ideas?** (Words, Ask the deck, Readings).
+  - The Answer / Write freely tabs are gone. One box; lines save as `mine` (old `answer` entries
+    still render). Neither extra shows before the story starts (`NOT_YET`).
+  - `writing` / `helping` hold the beat key they are open for, so a new beat closes them. A new beat
+    scrolls to the top of its card; anything within a beat keeps the reader's place.
+  - "X's move" is `turnLine()`: "Willy rolls next", only where the beat offers a roll.
+  - Loose ends live in `docs/PLAY-SESSION-NOTES.md`.

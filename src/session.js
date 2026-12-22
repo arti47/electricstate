@@ -551,6 +551,12 @@ export function whoseTurn(state = director()) {
   return cast[(state.turn || 0) % cast.length];
 }
 
+/** Who the dice will open for, said only where there is something to roll. */
+export function turnLine(choices) {
+  const who = choices.some((c) => c.href === "#/dice") ? whoseTurn() : null;
+  return who && !getJourney()?.ended ? `${(who.name || "Unnamed").split(" ")[0]} rolls next` : null;
+}
+
 /** A dice link on a beat rolls for whoever has the move, not for the first Traveler. */
 export function rollForTurn() {
   const who = whoseTurn();
@@ -675,7 +681,7 @@ function build(rerender) {
   const dash = el("section", { class: "dashboard", "aria-label": "Dashboard" },
     asks ? el("p", { class: "beat-ask" }, asks) : null,
     beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
-    whoseTurn() && !getJourney()?.ended ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null, echo, actions);
+    turnLine(choices) ? el("p", { class: "beat-turn" }, turnLine(choices)) : null, echo, actions);
 
   // Instruments: one gauge per Traveler, then the fuel. Tapping a gauge opens the sheet.
   const cast = listCharacters();

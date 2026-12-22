@@ -273,7 +273,7 @@ await t("S17", "only the newest unanswered roll asks what it looks like — and 
     const boxes = page.getByRole("textbox", { name: "What does that look like?" });
     expect(await boxes.count() === 1, `round ${round}: ${await boxes.count()} rolls ask what they look like`);
     await boxes.first().fill(`It looks like round ${round}`);
-    await page.getByRole("button", { name: /^Write$/ }).first().click(); await W(500);
+    await page.getByRole("button", { name: /^Write/ }).first().click(); await W(500);
     expect((await page.locator("#screen").innerText()).includes(`It looks like round ${round}`), `round ${round}: the answer is not shown`);
   }
 });
@@ -474,10 +474,11 @@ await t("S34", "Words shows its two words where you tapped it — every time", {
   route: "session", settings: { ...SETTINGS_ALL_ON, playMode: "solo" }
 }, async ({ page, tap }) => {
   if (await page.getByRole("button", { name: /^Start playing$/ }).count()) await tap(/^Start playing$/);
+  await tap(/^Stuck for ideas/);
   let last = "";
   for (let round = 1; round <= 2; round++) {
-    await page.getByRole("button", { name: /^Words$/ }).scrollIntoViewIfNeeded();
-    await tap(/^Words$/);
+    await page.getByRole("button", { name: /^Words/ }).scrollIntoViewIfNeeded();
+    await tap(/^Words/);
     const slip = page.getByRole("status").filter({ hasText: /^Words:/ });
     expect(await slip.count() === 1, `round ${round}: tapping Words showed nothing where it was tapped`);
     expect(await slip.isVisible() && await slip.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `round ${round}: the words are off screen`);
@@ -644,6 +645,39 @@ await t("S51", "the scene asks its question, and the dice ask what the Traveler 
   await tap(/^Roll for it/);
   const tray = await visibleText("#tray");
   expect(/What is \w+ doing\?/i.test(tray) && /With people/.test(tray) && /Using the head/.test(tray), "the dice do not say what each attribute is for");
+});
+
+// ---------------------------------------------------------------- S52–S54 (the coached game, round 2)
+await t("S52", "before the story starts there is no writing box and nobody's move", { route: "session", settings: SOLO, seed: "mid" }, async ({ page, visibleText, named }) => {
+  const text = await visibleText("#screen");
+  expect(await named("button", /^Start playing/), "Start playing is not on this screen");
+  expect(!(await page.locator("#screen textarea").filter({ visible: true }).count()) && !(await named("button", /Write a line|Stuck for ideas/)), "something to write in is offered before anything has happened");
+  expect(!/'s move|rolls next/i.test(text), "somebody's turn is announced with nothing to roll");
+});
+await t("S53", "writing is optional, one box, and your line lands under the scene it belongs to — twice", { route: "session", settings: SOLO, seed: "mid" }, async ({ page, tap, visibleText, named, W }) => {
+  await tap(/^Start playing/);
+  expect(!(await page.locator("#screen textarea").filter({ visible: true }).count()), "the writing box is open before anyone asked for it");
+  expect(!(await named("button", /^(Answer|Write freely)$/)), "the two tabs are back");
+  for (const line of ["She hears all of it.", "He knows she hears."]) {
+    await tap(/^Write a line \(optional\)$/);
+    await page.getByRole("textbox", { name: "Your line" }).fill(line);
+    await tap(/^Add to the journal$/); await W(300);
+    const card = await visibleText(".jnow");
+    expect(card.indexOf("is driving") >= 0 && card.indexOf(line) > card.indexOf("is driving"), `"${line}" is not under the scene: ${card.slice(-160)}`);
+    expect(!(await page.locator("#screen textarea").count()), "the box stays open after writing");
+  }
+});
+await t("S54", "a new scene starts at its first line, and earlier pages wait behind Read back", { route: "session", settings: SOLO, seed: "mid" }, async ({ page, tap, visibleText, W }) => {
+  await tap(/^Start playing/);
+  const opening = (await visibleText(".jnow .beat-now")).slice(0, 40);
+  await tap(/^Drive on/); await W(400);
+  expect(!(await visibleText("#screen")).includes(opening), "the last scene is still laid out above this one");
+  const [head, bar, first, lastBtn] = await page.evaluate(() => [document.querySelector(".jnow .beat-heading").getBoundingClientRect().top, document.querySelector(".topbar").getBoundingClientRect().bottom,
+    document.querySelector(".jnow .beat-heading").innerText, document.querySelector(".dash-choices .btn-primary").getBoundingClientRect().bottom]);
+  expect(head >= bar, `the scene "${first}" starts under the top bar`);
+  expect(lastBtn <= 730, "the lit button is off screen");
+  await page.locator("summary", { hasText: "Read back" }).click(); await W(300);
+  expect((await visibleText("#screen")).includes(opening), "Read back does not hold the last scene");
 });
 
 // ---------------------------------------------------------------- report

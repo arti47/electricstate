@@ -1,17 +1,16 @@
 // Play, in solo mode, as a journal you play in.
 //
 // From the top: a short strip of windshield (the road, the mirror with the last roll, and the
-// controls you reach for between scenes), then this session's journal — what the game told
-// you, what you chose, what you rolled and what it looked like, what you wrote — then the
-// beat happening now with its choices, the three ways of adding to it (choose, answer a
-// question, write freely) and the three helpers for when you are stuck. A slim dash pinned
+// controls you reach for between scenes), Read back (everything earlier, folded), then one card:
+// the beat happening now and whatever has been rolled or written since it began. Under it the
+// choices, and two quiet extras: write a line, and ideas for when you are stuck. A slim dash pinned
 // above the tabs keeps the gauges and the warning lamps in sight the whole time.
 import { el, onReset } from "./core.js";
 import { getJournal, addJournal, updateJournal, removeJournal, sessionNo, getMemory, keepMemory, forgetMemory,
          listCharacters, getRollLog, getJourney } from "./store.js";
 import { write as jwrite, chapters, bookMarkdown, questionFor, meaningWords, readings, chooseReading, candidates,
          syncChapters, syncMilestones, syncConsequences } from "./journal.js";
-import { director, playAct, whoseTurn, rollForTurn, settleChoices, choiceButton, meaningQuestion, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
+import { director, playAct, turnLine, rollForTurn, settleChoices, choiceButton, meaningQuestion, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
 import { activeStop } from "./stops.js";
 import { Settings } from "./settings.js";
 import { maxHealth, maxHope, tracksBliss, isDronePilot } from "./derived.js";
@@ -24,9 +23,13 @@ import { getCombat } from "./combat.js";
 // Which question the beat is asking, and whether you would rather write freely. View state:
 // it resets with the campaign, and nothing else reads it.
 let questionTurn = 0;
-let freeWrite = false;
+let writing = null;       // the beat the writing box is open for
+let helping = null;       // …and the beat the three helpers are open for
 let nudge = null;
-onReset(() => { questionTurn = 0; freeWrite = false; clearTimeout(nudge); nudge = null; });
+onReset(() => { questionTurn = 0; writing = null; helping = null; clearTimeout(nudge); nudge = null; });
+
+// Before the story starts there is nothing to write about, and a box there read as a form.
+const NOT_YET = ["no-one", "solo-party", "no-destination", "no-vehicle", "no-tension", "idle"];
 
 /** Table entries that end in their own ? or ! leave "?." behind in a sentence; read it clean. */
 export const tidy = (text) => String(text ?? "").replace(/([?!])\.(?=\s|$)/g, "$1");
@@ -45,7 +48,7 @@ export function buildJournal(rerender, state, beat, j) {
   const cast = listCharacters();
   const lastRoll = getRollLog()[0];
   const wrap = el("div", { class: "jplay" }, el("h1", {}, "Play"));
-  wrap.append(explain("Your Journey as a journal. The game writes what happens; you choose, answer its question, or write your own line — and every roll writes itself in and asks what it looked like. Tap Keep on anything you wrote to remember a person, a place or a thread, and the road brings it back later. Stuck? Ask the deck yes or no (the book's Tilt, read as a yes or no — a house aid), roll two meaning words, or take one of three readings from the book's tables."));
+  wrap.append(explain("Your Journey as a journal. The game writes what happens; you choose what to do, and the bright button is always a next step. Writing a line of your own is optional, and so is saying what a roll looked like. Read back opens everything earlier. Tap Keep on anything you wrote to remember a person, a place or a thread, and the road brings it back later. Stuck? Ask the deck yes or no (the book's Tilt, read as a yes or no — a house aid), roll two meaning words, or take one of three readings from the book's tables."));
 
   // ------------------------------------------------------------- the strip
   const jacked = cast.some((c) => c.state?.wearingCaster);
@@ -76,30 +79,49 @@ export function buildJournal(rerender, state, beat, j) {
   const entries = all.filter((e) => e.session === sessionNo());
   // The beat happening now is shown below as the present, not twice.
   const nowIdx = beat.now ? entries.map((e) => e.kind === "beat" && e.text === beat.now).lastIndexOf(true) : -1;
-  const list = el("ol", { class: "journal", "aria-label": "This session" });
-  if (all.length > entries.length) {
-    list.append(el("li", { class: "j-earlier" }, el("a", { href: "#/book" }, "Earlier sessions are in the book →")));
+  // One place to look: what is happening now, with everything written since it began right
+  // under it. A line you wrote used to land above the scene it answered.
+  const lastBeat = nowIdx >= 0 ? nowIdx : entries.map((e) => e.kind === "beat").lastIndexOf(true);
+  const lastChoice = entries.slice(0, Math.max(0, lastBeat)).map((e) => e.kind === "choice").lastIndexOf(true);
+  // A gauge that moved on the way into this beat is news too, though it was written before it.
+  const fresh = (e, i) => i > lastBeat ? e.kind !== "choice"
+    : i !== nowIdx && i > lastChoice && e.kind === "consequence" && /Health|Hope|Bliss|Hull/.test(e.text);
+  const newest = entries[entries.length - 1];
+  const words = newest?.kind === "meaning-words" && helping === `${beat.id}|${state.at || 0}` ? newest : null;   // shown beside the button that asked
+  const since = entries.filter((e, i) => fresh(e, i) && e !== words);
+  const before = entries.filter((e, i) => i !== nowIdx && !fresh(e, i));
+  // Only the newest unanswered roll asks what it looks like.
+  const askId = [...since].reverse().find((e) => e.kind === "roll" && !e.meaning)?.id;
+
+  // Earlier pages fold away: there when you want them, never between you and the present.
+  let back = null;
+  if (before.length || all.length > entries.length) {
+    const list = el("ol", { class: "journal", "aria-label": "Earlier this session" });
+    back = el("details", { class: "readback" }, el("summary", {}, icon("book", { size: 16 }), el("span", {}, "Read back"),
+      before.length ? el("span", { class: "faint" }, ` ${before.length} line${before.length === 1 ? "" : "s"}`) : null), list);
+    back.addEventListener("toggle", () => {
+      if (!back.open || list.childElementCount) return;
+      if (all.length > entries.length) list.append(el("li", { class: "j-earlier" }, el("a", { href: "#/book" }, "Earlier sessions are in the book →")));
+      list.append(...before.map((e) => entryView(e, rerender)));
+    });
+    wrap.append(back);
   }
-  if (!entries.length) list.append(el("li", { class: "j-empty" }, "The page is blank. Press the lit button and the road begins."));
-  // Only the newest unanswered roll asks what it looks like; a question under every roll of
-  // the session buried the present under a column of blank boxes.
-  const askId = [...entries].reverse().find((e) => e.kind === "roll" && !e.meaning && e.session === sessionNo())?.id;
-  entries.forEach((e, i) => { if (i !== nowIdx) list.append(entryView(e, rerender, { askId })); });
-  wrap.append(list);
 
   // ------------------------------------------------------------- now
   const { choices, rolledNow } = settleChoices(state, beat, lastRoll, j);
   const showCard = state.card && beat.id === "scene";
   const asks = meaningQuestion(state);
-  wrap.append(el("section", { class: "beat jnow" },
+  const now = el("section", { class: "beat jnow" },
     el("div", { class: "beat-heading" }, beat.heading),
     showCard ? el("div", { class: "jnow-card" }, playingCard(state.card, { flip: false })) : null,
     el("p", { class: "beat-now" }, tidy(beat.now) || "—"),
     showCard ? el("p", { class: "beat-card-line" }, state.card.line) : null,
-    rolledNow ? el("p", { class: "roll-echo" }, el("strong", {}, lastRoll.label || "Roll"), " ", lastRoll.outcome || "", " — say what it looked like, then press on.") : null,
-    asks ? el("p", { class: "beat-ask" }, asks, el("small", {}, "Join it to somebody or something already in your story. Stuck? Tap Words.")) : null,
-    beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
-    whoseTurn() && !getJourney()?.ended ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null));
+    // Once the dice have landed the question is what they look like, asked on the roll itself.
+    asks && !rolledNow ? el("p", { class: "beat-ask" }, asks, el("small", {}, "Join it to somebody or something already in your story. Thinking it is enough; writing it down is optional.")) : null,
+    beat.you && !rolledNow ? el("p", { class: "beat-you" }, beat.you) : null,
+    turnLine(choices) && !rolledNow ? el("p", { class: "beat-turn" }, turnLine(choices)) : null,
+    since.length ? el("ol", { class: "journal jnow-lines", "aria-label": "Since this began" }, ...since.map((e) => entryView(e, rerender, { askId }))) : null);
+  wrap.append(now);
 
   const grid = el("div", { class: "btn-grid dash-choices" });
   for (const c of choices) {
@@ -115,17 +137,18 @@ export function buildJournal(rerender, state, beat, j) {
   wrap.append(grid);
 
   // ------------------------------------------------------------- your words
-  wrap.append(composer(beat, rerender));
-  wrap.append(el("div", { class: "jtools", role: "group", "aria-label": "When you are stuck" },
-    el("button", { class: "btn", type: "button", onclick: () => askDialog(rerender) }, icon("radio", { size: 16 }), "Ask the deck"),
-    el("button", { class: "btn", type: "button", onclick: () => { meaningWords(); haptic(); rerender(); } }, icon("dice", { size: 16 }), "Words"),
-    el("button", { class: "btn", type: "button", onclick: () => readingsDialog(rerender) }, icon("book", { size: 16 }), "Readings")));
-  // Words lands in the journal above, which is off screen from here: it looked like the button
-  // did nothing. The newest pair shows where it was asked for, until anything else is written.
-  const newest = getJournal().slice(-1)[0];
-  if (newest?.kind === "meaning-words" && newest.session === sessionNo()) {
-    wrap.append(el("p", { class: "jtools-result", role: "status" },
-      el("span", { class: "faint" }, "Words: "), ...(newest.words || [newest.text]).map((w) => el("span", { class: "tag" }, w))));
+  // Writing and the helpers are extras, so they wait behind two quiet buttons and open where
+  // they were pressed. An always-open box read as something to fill in before going on.
+  const key = `${beat.id}|${state.at || 0}`;
+  const open = writing === key, stuck = helping === key;
+  if (!NOT_YET.includes(beat.id)) {
+    const toggle = (isOn, mark, label, press) => el("button", { class: "btn" + (isOn ? " is-on" : ""), type: "button",
+      "aria-expanded": String(isOn), onclick: press }, icon(mark, { size: 16 }), el("span", {}, label));
+    wrap.append(el("div", { class: "extras", role: "group", "aria-label": "If you like" },
+      toggle(open, "book", "Write a line (optional)", () => { writing = open ? null : key; rerender(); }),
+      toggle(stuck, "dice", "Stuck for ideas?", () => { helping = stuck ? null : key; rerender(); })));
+    if (open) wrap.append(composer(beat, rerender, !!asks && !rolledNow));
+    if (stuck) wrap.append(helpers(rerender, words));
   }
 
   // ------------------------------------------------------------- the slim dash
@@ -134,8 +157,25 @@ export function buildJournal(rerender, state, beat, j) {
   // Momentum: a page left alone for a while nudges the lit button.
   clearTimeout(nudge);
   nudge = setTimeout(() => wrap.querySelector(".dash-choices .btn-primary")?.classList.add("is-nudge"), 45000);
-  // The present is at the foot of the page; arrive there.
-  requestAnimationFrame(() => { if (wrap.isConnected) window.scrollTo(0, document.documentElement.scrollHeight); });
+  // Arrive at the present: a new beat starts at the top of its card. Anything done within the
+  // same beat (a line, a word, a roll) leaves the page where the reader had it.
+  wrap.dataset.beat = key;
+  const shown = document.querySelector(".jplay");
+  const stay = shown?.dataset.beat === key ? window.scrollY : null;
+  requestAnimationFrame(() => {
+    if (!wrap.isConnected) return;
+    if (stay != null) window.scrollTo(0, stay);
+    else {
+      const head = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0;
+      const dash = wrap.querySelector(".slimdash")?.getBoundingClientRect().top || window.innerHeight;
+      const y = window.scrollY;
+      // Everything already in view from the top: stay there, with the road and its buttons.
+      const fits = grid.getBoundingClientRect().bottom + y <= dash;
+      window.scrollTo(0, fits ? 0 : Math.max(0, (back || now).getBoundingClientRect().top + y - head - 8));
+    }
+    // …but whatever that press opened has to be in view.
+    if (shown?.dataset.beat === key) (words && stuck ? wrap.querySelector(".jtools-result") : open ? wrap.querySelector(".composer") : null)?.scrollIntoView({ block: "nearest" });
+  });
   return wrap;
 }
 
@@ -178,7 +218,7 @@ function entryView(e, rerender, { readOnly = false, askId = null } = {}) {
           el("span", {}, el("strong", {}, e.by), ` · ${e.label}`), el("span", { class: "j-out" }, e.outcome)),
         e.meaning
           ? el("div", { class: "j-meaning" }, el("span", {}, e.meaning), keep(e.meaning))
-          : !readOnly && e.id === askId ? el("div", { class: "j-ask" }, input, el("button", { class: "btn", type: "button", onclick: save }, "Write")) : null);
+          : !readOnly && e.id === askId ? el("div", { class: "j-ask" }, input, el("button", { class: "btn", type: "button", onclick: save }, "Write (optional)")) : null);
     }
     default:
       return el("li", { class: `j-beat${e.beat === "card" ? " is-card" : ""}${e.beat === "callback" ? " is-callback" : ""}` }, tidy(e.text));
@@ -186,25 +226,40 @@ function entryView(e, rerender, { readOnly = false, askId = null } = {}) {
 }
 
 // ---------------------------------------------------------------- your words
-function composer(beat, rerender) {
+/**
+ * One box. Above it, the question already asked on the card, or one of the beat's own to start
+ * from. What you write is kept as written: it answers the scene right above it.
+ */
+function composer(beat, rerender, asked) {
   const q = questionFor(beat.id, questionTurn, listCharacters().filter((c) => !c.state?.dead).length);
-  const box = el("textarea", { rows: 2, "aria-label": freeWrite ? "Write what happens" : q, placeholder: freeWrite ? "Write what happens…" : q });
+  const box = el("textarea", { rows: 2, "aria-label": "Your line", placeholder: "Write what happens, in your own words" });
   const send = () => {
     if (!box.value.trim()) { box.focus(); return; }
-    jwrite(box.value, freeWrite ? null : q);
+    jwrite(box.value);
+    writing = null;
     haptic();
     rerender();
   };
   return el("section", { class: "composer" },
-    el("div", { class: "composer-head" },
-      el("div", { class: "seg", role: "group", "aria-label": "How to write" },
-        el("button", { type: "button", class: "seg-item" + (!freeWrite ? " is-on" : ""), "aria-pressed": String(!freeWrite), onclick: () => { freeWrite = false; rerender(); } }, "Answer"),
-        el("button", { type: "button", class: "seg-item" + (freeWrite ? " is-on" : ""), "aria-pressed": String(freeWrite), onclick: () => { freeWrite = true; rerender(); } }, "Write freely")),
-      !freeWrite ? el("button", { class: "icon-btn", type: "button", "aria-label": "Another question", title: "Another question",
-        onclick: () => { questionTurn += 1; rerender(); } }, "↻") : null),
-    !freeWrite ? el("p", { class: "composer-q" }, q) : null,
+    asked ? null : el("div", { class: "composer-head" },
+      el("p", { class: "composer-q" }, `Perhaps: ${q}`),
+      el("button", { class: "icon-btn", type: "button", "aria-label": "Another idea", title: "Another idea",
+        onclick: () => { questionTurn += 1; rerender(); } }, "↻")),
     box,
     el("button", { class: "btn btn-block", type: "button", onclick: send }, "Add to the journal"));
+}
+
+/** Three ways to get an idea, each saying what it gives. */
+function helpers(rerender, words) {
+  const help = (mark, label, what, press) => el("button", { class: "btn has-hint", type: "button", onclick: press },
+    el("span", {}, icon(mark, { size: 16 }), " ", label), " ", el("small", { class: "choice-hint" }, what));
+  return el("section", { class: "helpers", "aria-label": "When you are stuck" },
+    el("div", { class: "jtools" },
+      help("dice", "Words", "Two words to spark an idea", () => { meaningWords(); haptic(); rerender(); }),
+      help("radio", "Ask the deck", "A yes or no", () => askDialog(rerender)),
+      help("book", "Readings", "What somebody is after", () => readingsDialog(rerender))),
+    words ? el("p", { class: "jtools-result", role: "status" },
+      el("span", { class: "faint" }, "Words: "), ...(words.words || [words.text]).map((w) => el("span", { class: "tag" }, w))) : null);
 }
 
 // ---------------------------------------------------------------- memory
