@@ -20,7 +20,7 @@ happened, or was asked about, in the session.
 | 12 | Player | Countdown | "The Threat" is used without saying it means whoever is the danger here. | Explained. |
 | 13 | Coach | Time | **Bigger boundaries** sometimes folds shut after a dialog, and a debrief started there leaves you on Time, not Play. | Open it again; use the ‹ arrow. |
 
-**What worked best:** **Words**. The player reached for it five times without being asked, and
+**What worked best:** **Words**. The player used it six times, mostly unprompted, and
 the medical kit, Nancy's gang and the laboratory all came from it. The favourite line, "Wade walks
 out into the storm alone", came from a failed roll.
 
