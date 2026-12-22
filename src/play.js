@@ -59,7 +59,11 @@ export function whatNow({ chars = [], journey = null, stop = null, stops = [], c
       "Pick the vehicle and the three shared items in the back of it.",
       [{ label: "The Journey", href: "#/journey", primary: true }]);
   }
-  if (chars.length > 1 && !chars.some((c) => Object.values(c.tension || {}).some((v) => v > 0))) {
+  // Starting Tension is a setup step. Once the road has begun, talking it all the way down to 0
+  // is play working as it should: asking for setup again there hid the Journey's ending.
+  const begun = stops.length > 0 || !!journey.ended || !!journey.lastDebriefAt
+    || (!!journey.director?.beat && journey.director.beat !== "idle");
+  if (!begun && chars.length > 1 && !chars.some((c) => Object.values(c.tension || {}).some((v) => v > 0))) {
     return step("no-tension", "setup", "Nobody feels anything about anybody",
       "Each Traveler starts at Tension 1 toward one or two of the others. It is the only reliable way Hope comes back, so a group with none of it slowly runs dry.",
       [{ label: "Set the Tension", href: "#/tension", primary: true }]);

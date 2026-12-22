@@ -255,6 +255,76 @@ export function useHopeItem(ch, item) {
   return { ok: true, character: next };
 }
 
+/** The pairs with something to talk through: Tension on either side. */
+export function tensePairs() {
+  const living = listCharacters().filter((c) => !c.state?.dead);
+  const pairs = [];
+  living.forEach((a, i) => living.slice(i + 1).forEach((b) => {
+    if ((a.tension?.[b.id] ?? 0) >= TENSION.reduce.minimumTensionToReduce
+      || (b.tension?.[a.id] ?? 0) >= TENSION.reduce.minimumTensionToReduce) pairs.push([a, b]);
+  }));
+  return pairs;
+}
+
+const firstName = (c) => (c.name || "Unnamed").split(" ")[0];
+
+/** Play's own way into the talk: the same rule as the Time screen, without leaving the story. */
+export async function talkItThrough() {
+  const pairs = tensePairs();
+  if (!pairs.length) { showToast("Nobody has any Tension to talk through."); return false; }
+  const picked = pairs.length === 1 ? 0 : await modal({
+    title: "Talk it through",
+    body: el("p", { class: "faint" }, "A quiet Stretch: both drop a step of Tension and get a Hope back. Who talks?"),
+    actions: [...pairs.map(([a, b], i) => ({ label: `${firstName(a)} and ${firstName(b)}`, value: i })),
+      { label: "Not now", value: null }]
+  });
+  if (picked == null) return false;
+  const [a, b] = pairs[picked];
+  const res = reduceTension(a.id, b.id);
+  if (!res.ok) { showToast(res.reason, "danger"); return false; }
+  const line = `${firstName(a)} and ${firstName(b)} talk it through. ${res.notes.join(" ")}`;
+  // After the debrief this is not a new session: noting it would earn a second improvement roll.
+  if (debriefDue()) noteEvent("scene", line);
+  if (journalMode()) addJournal({ kind: "consequence", text: line });
+  await modal({
+    title: "Tension reduced",
+    body: el("div", {}, ...res.notes.map((t) => el("p", {}, t)), el("p", { class: "faint" }, "What was said? Write a line of it if you like.")),
+    actions: [{ label: "Good", value: true, class: "btn-primary" }]
+  });
+  return true;
+}
+
+/** Everyone who could still feel more toward somebody. */
+export function risingTension() {
+  const living = listCharacters().filter((c) => !c.state?.dead);
+  return living.flatMap((from) => living.filter((to) => to.id !== from.id && (from.tension?.[to.id] ?? 0) < TENSION.max)
+    .map((to) => ({ from, to, now: from.tension?.[to.id] ?? 0 })));
+}
+
+/** A card said a conversation raises Tension: choose whose, right there on the story. */
+export async function raiseTension() {
+  const options = risingTension();
+  if (!options.length) { showToast("Tension is already as high as it goes."); return false; }
+  const picked = await modal({
+    title: "Raise the Tension",
+    body: el("p", { class: "faint" }, "Tension is how much one Traveler gets under another's skin, 0 to 2. Who feels it more after that conversation?"),
+    actions: [...options.map((o, i) => ({ label: `${firstName(o.from)} toward ${firstName(o.to)}: ${o.now} → ${o.now + 1}`, value: i })),
+      { label: "Not now", value: null }]
+  });
+  if (picked == null) return false;
+  const { from, to, now } = options[picked];
+  snapshot();
+  const next = structuredClone(from);
+  next.tension = { ...(next.tension || {}), [to.id]: Math.min(TENSION.max, now + 1) };
+  saveCharacter(next);
+  const line = `${firstName(from)} toward ${firstName(to)}: Tension ${now} → ${now + 1}.`;
+  // After the debrief this is not a new session: noting it would earn a second improvement roll.
+  if (debriefDue()) noteEvent("scene", line);
+  if (journalMode()) addJournal({ kind: "consequence", text: line });
+  showToast(line);
+  return true;
+}
+
 // ==================================================================== UI
 /** Two portraits facing each other, following the two pickers. */
 function talkPair(a, b, chars) {
@@ -451,17 +521,15 @@ async function epilogue(rerender) {
 // ------------------------------------------------------------------ debrief
 const EVENT_LABEL = { scene: "Scene", stretch: "A Stretch", shift: "A Shift", day: "A day", journey: "The Journey" };
 
-async function debrief(rerender) {
-  const chars = listCharacters();
-  if (!chars.length) { showToast("No Travelers to debrief."); return; }
-  // One debrief per session, per Traveler. Each Traveler is marked with the session number
-  // the moment an advancement choice is made, so pressing End the session again — or the
-  // page dying mid-debrief — never grants a second roll for the same session.
+/**
+ * Has anything happened since the last debrief? A session has to have happened to be
+ * debriefed (an empty one would be a free advancement roll), and Play asks the same question
+ * to know whether the group is still owed one before the Journey ends.
+ */
+export function debriefDue() {
   const n = sessionNo();
-  // A session has to have happened to be debriefed: closing an empty one straight after the
-  // last debrief would be a free advancement roll.
   const since = getJourney()?.lastDebriefAt || 0;
-  const played = getSessionLog().length
+  return !!(getSessionLog().length
     || getRollLog().some((r) => (r.ts || 0) > since && r.label !== "Improvement")
     // Story only: the debrief's own aftermath (a raised attribute moving max Health, a talent
     // learned) writes consequence lines into the next session, and those are not play.
@@ -469,8 +537,17 @@ async function debrief(rerender) {
     // A Stop settled or driven out of since then, on any screen (the Solo tools write no log).
     || (getJourney()?.stops || []).some((s) => (s.endedAt || 0) > since)
     // A save from before stops were stamped: an ended Stop with no stamp still counts once.
-    || (!since && (getJourney()?.stops || []).some((s) => (s.resolved || s.left) && !s.endedAt));
-  if (!played) {
+    || (!since && (getJourney()?.stops || []).some((s) => (s.resolved || s.left) && !s.endedAt)));
+}
+
+async function debrief(rerender) {
+  const chars = listCharacters();
+  if (!chars.length) { showToast("No Travelers to debrief."); return; }
+  // One debrief per session, per Traveler. Each Traveler is marked with the session number
+  // the moment an advancement choice is made, so pressing End the session again — or the
+  // page dying mid-debrief — never grants a second roll for the same session.
+  const n = sessionNo();
+  if (!debriefDue()) {
     await modal({
       title: "Nothing to debrief yet",
       body: el("p", {}, "Nothing has happened since the last debrief. Play the session first; the debrief is where what happened turns into change."),

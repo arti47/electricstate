@@ -594,6 +594,58 @@ await t("S45", "a double-tap on Take damage leaves the damage dialog open; a lat
   expect(await page.locator(".modal-backdrop").count() === 0, "a tap outside the dialog no longer closes it");
 });
 
+// ---------------------------------------------------------------- S46–S51 (the coached game, 2026-12-22)
+/** Mid-session, sitting on one beat of Play as a solo player. */
+const onBeat = (beat, { j = {}, tension = [1, 2], hope } = {}) => {
+  const s = structuredClone(SEEDS.mid), c = s.campaigns.c1;
+  c.characters.a1.tension = { a2: tension[0] }; c.characters.a2.tension = { a1: tension[1] };
+  if (hope != null) c.characters.a1.state.hope = hope;
+  c.sessionLog = [{ id: "e1", ts: 2, kind: "scene", text: "Something happened." }];
+  c.journey = { ...c.journey, stops: [], activeStopId: null, ...j, director: { log: [], scenes: 1, stopId: null, now: "Something is said.", at: 1, ...beat } };
+  return s;
+};
+const SOLO = { ...SETTINGS_ALL_ON, playMode: "solo" };
+await t("S46", "after a Stop, Play itself offers the talk, then the debrief", { route: "session", settings: SOLO, seed: onBeat({ beat: "wrap" }, { hope: 1 }) }, async ({ tap, lit, visibleText, named }) => {
+  let l = await lit("#screen");
+  expect(l.length === 1 && /talk it through/i.test(l[0]), `lit after a Stop: [${l}]`);
+  await tap(/^Talk it through/); await tap(/^Good$/);
+  expect(/talk it through\. .*Tension/.test(await visibleText("#screen")), "the talk is not in the story");
+  l = await lit("#screen");
+  expect(l.length === 1 && /end the session/i.test(l[0]), `lit after the talk: [${l}]`);
+  expect(!(await named("button", /^Talk it through/)), "the talk is offered over and over");
+});
+await t("S47", "a one-Stop Journey offers the debrief before its ending", { route: "session", settings: SOLO,
+  seed: onBeat({ beat: "wrap" }, { tension: [0, 0], j: { length: "oneShot", stops: [{ id: "s1", name: "A", setting: { terrain: "Fields" }, resolved: true, endedAt: 5, countdown: ["a"], countdownProgress: 1 }] } }) }, async ({ lit, visibleText }) => {
+  const l = await lit("#screen"), text = await visibleText("#screen");
+  expect(l.length === 1 && /end the session/i.test(l[0]), `lit with a debrief still owed: [${l}]`);
+  expect(/End the Journey/i.test(text) && !/Nobody feels anything/.test(text), "with all Tension talked out, the ending is hidden behind setup");
+});
+await t("S48", "a card that raises Tension gives the button that does it", { route: "session", settings: SOLO, seed: onBeat({ beat: "scene", tensionCue: "up" }, { tension: [1, 1] }) }, async ({ page, tap, lit, named }) => {
+  const l = await lit("#screen");
+  expect(l.length === 1 && /raise the tension/i.test(l[0]), `lit on that card: [${l}]`);
+  await tap(/^Raise the Tension/); await tap(/toward/);
+  const [a, b] = await page.evaluate(() => ["a1", "a2"].map((id) => Object.values(window.__game.read().characters[id].tension)[0]));
+  expect(a + b === 3, `Tension went to ${a} and ${b}, not one step up on one side`);
+  expect(!(await named("button", /^Raise the Tension/)), "the card can raise Tension again and again");
+});
+await t("S49", "a scene before any Stop has a way back to the road", { route: "session", settings: SOLO, seed: onBeat({ beat: "scene" }) }, async ({ tap, visibleText }) => {
+  await tap(/^Back on the road/);
+  expect(/Stop here|Stop and deal with it/i.test(await visibleText("#screen")), "Back on the road did not get back on the road");
+});
+await t("S50", "at the crisis talking is lit and every choice says what it does", { route: "session", settings: SOLO, seed: onBeat({ beat: "crisis" }) }, async ({ page, lit }) => {
+  const l = await lit("#screen");
+  expect(l.length === 1 && /talk it down/i.test(l[0]), `lit at the crisis: [${l}]`);
+  const bare = await page.evaluate(() => [...document.querySelectorAll("[data-bot=beat-choice]")].filter((b) => !b.querySelector(".choice-hint")).map((b) => b.innerText));
+  expect(!bare.length, `no explanation on: ${bare}`);
+});
+await t("S51", "the scene asks its question, and the dice ask what the Traveler is doing", { route: "session", settings: SOLO,
+  seed: onBeat({ beat: "scene", about: "Floyd Ibarra", card: { suit: "spades", rank: "3", line: "This scene goes against you, a little.", left: 40, tilt: { good: false, much: "a little" } } }) }, async ({ tap, visibleText }) => {
+  expect((await visibleText("#screen")).includes("How does Floyd Ibarra make things worse, a little?"), "the scene does not ask what the card means");
+  await tap(/^Roll for it/);
+  const tray = await visibleText("#tray");
+  expect(/What is \w+ doing\?/i.test(tray) && /With people/.test(tray) && /Using the head/.test(tray), "the dice do not say what each attribute is for");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);

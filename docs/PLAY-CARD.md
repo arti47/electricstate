@@ -23,14 +23,14 @@ into a written story.
 - **Set the Tension** → **Roll starting Tension** → **Done**.
 
 **4. Hit the road**
-- **Start playing** → **Drive on**. (Not *Something happens here*: you can get stuck.)
+- **Start playing** → **Drive on**.
 - **Stop here**. If it says *Stop and deal with it*, tap that, then **Stay — this is where we stop**.
 - **Someone approaches**.
 
 **5. Play. Go round this loop two or three times**
 1. **Something happens.** Read the scene and the card.
-2. **Ask the question.** Red card: "How does this *help* us?" Black card: "How does this make it
-   *worse*?" "A little" or "a lot" is how big the answer should be.
+2. **Answer the question under it**, such as "How does Floyd make things worse, a little?" Join it
+   to somebody or something already in your story.
 3. **Decide what they do.** If it could go wrong, **Roll for it** → pick the attribute → **Roll**.
    If it couldn't go wrong, it just works.
 4. **Read the dice.** One **6** is enough. No 6? You may **Push** once. It costs Hope for every 1.
@@ -40,15 +40,14 @@ into a written story.
 **6. Let the trouble grow**
 - When a scene feels finished, or you run out of ideas, tap **Time passes** (later
   **More time passes**). The Countdown goes 1/3, 2/3, 3/3.
+- If **Raise the Tension** or **Talk it through** lights up, tap it: a card moved their Tension.
 - At 3/3 it is the crisis. Settle it: **Talk it down**, or fight, or run.
 - Then tap **We solved it** or **We drive out and leave it**.
 
-**7. Finish. The app won't remind you about the first two**
-- **Time** → **Talk it through** → **Reduce Tension** → **Good**. Once only, and only if one of them
-  still has Tension left over afterwards.
-- **Time** → **Bigger boundaries** → **End session** → **Debrief** → choose what each one learned →
-  **Improvement roll** → **Good**.
-- The **‹** arrow → **End the Journey** → read the dice → **Tell it**.
+**7. Finish. Follow the bright button**
+- **Talk it through** → **Good**.
+- **End the session** → **Debrief** → choose what each one learned → **Improvement roll** → **Good**.
+- **End the Journey** → read the dice → **Tell it**.
 - The **‹** arrow → **Write freely** → write how it ends → **Add to the journal**.
 
 **8. Read it back**
@@ -56,7 +55,7 @@ into a written story.
 
 ## Which attribute do I roll?
 
-Decide what they do first. That tells you.
+Decide what they do first. That tells you. The dice panel asks you the same thing.
 
 | They are… | Roll |
 |---|---|

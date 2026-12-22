@@ -8,7 +8,7 @@
 // It is not a separate game. Every beat writes to the same Journey, the same Stop record
 // and the same roll log the manual screens use, so you can drop out of it at any point and
 // carry on by hand, or come back and it picks up where the game actually is.
-import { el, d6, pick, randomInt, d66Pick } from "./core.js";
+import { el, d6, pick, randomInt, d66Pick, onReset } from "./core.js";
 import { SETTING, LOCATIONS, NPC_QUIRKS, NPC_REACTIONS } from "../data-gm.js";
 import { MINOR_ENCOUNTERS, CONVERSATION_SUBJECTS, NPC_PERSONALITY, NPC_EMOTION,
          NPC_MOTIVE, NPC_METHOD } from "../data-solo.js";
@@ -25,7 +25,7 @@ import { getCombat } from "./combat.js";
 import { rollGender, splitPairedName, subj, Subj } from "./pronouns.js";
 import { travelerEvent } from "./solo.js";
 import { rollFor } from "./roller.js";
-import { advanceTime } from "./lifecycle.js";
+import { advanceTime, debriefDue, tensePairs, risingTension, talkItThrough, raiseTension } from "./lifecycle.js";
 import { showToast, explain, modal, diceRow, haptic } from "./ui.js";
 import { sceneBand } from "./scene.js";
 import { portrait, playingCard, gauge, windshieldFrame, fuelDial } from "./graphics.js";
@@ -167,8 +167,13 @@ function encounterLine(enc) {
   return `You pull over. ${enc.text} ${who.name}. Right now: ${pick(NPC_EMOTION_LIST).toLowerCase()}. What ${subj(who)} wants: ${pick(NPC_MOTIVE_LIST).toLowerCase()}.`;
 }
 
+/** What a scene is about, so the page can ask what the card means for it. Set as it is told. */
+let about = "this";
+onReset(() => { about = "this"; });
+
 function sceneLine(stop) {
   const who = someone();
+  about = who.name;
   const roll = 2 + randomInt(11);
   const reaction = (NPC_REACTIONS.find((r) => roll >= r.roll[0] && roll <= r.roll[1]) || NPC_REACTIONS[2]).reaction.toLowerCase();
   const options = [
@@ -178,7 +183,23 @@ function sceneLine(stop) {
     () => `${who.name} says to be careful at one place here, and will not say why. The place: ${pick(stop.locations).replace(/\.$/, "")}.`,
     () => `${who.name} is the only one here who will answer a question. Quirk: ${d66Pick(NPC_QUIRKS).toLowerCase().replace(/\.$/, "")}.`
   ];
-  return pick(options)();
+  const told = pick(options)();
+  if (told.startsWith("An argument")) about = "this argument";
+  return told;
+}
+
+/**
+ * The question to answer with your own story. The app deals a card and some fragments; joining
+ * them is the player's part, and nobody who has not played before knows that is being asked.
+ */
+export function meaningQuestion(state = director()) {
+  const t = state.card?.tilt;
+  if (state.beat === "scene" && t) {
+    return `How does ${state.about || "this"} ${t.good ? "help you" : "make things worse"}, ${t.much}?`;
+  }
+  if (state.beat === "scene" && state.card) return `What does ${state.about || "this"} change?`;
+  if (state.beat === "pressure" || state.beat === "crisis") return "Who or what in your story is behind this?";
+  return null;
 }
 
 const NPC_PERSONALITY_LIST = Object.values(NPC_PERSONALITY);
@@ -191,6 +212,7 @@ function travelerEventLine() {
   if (!cast.length) return null;
   const ch = pick(cast);
   const event = travelerEvent().event;
+  about = "this";
   // An event about the Flaw or the Dream says which one, so nobody has to go and look.
   const flaw = /flaw/i.test(event) && ch.flaw ? ` The Flaw: ${String(ch.flaw).replace(/\.$/, "")}.` : "";
   const dream = /dream/i.test(event) && ch.dream ? ` The Dream: ${String(ch.dream).replace(/\.$/, "")}.` : "";
@@ -198,6 +220,37 @@ function travelerEventLine() {
 }
 
 // ----------------------------------------------------------------- the script
+/**
+ * What a Stop leaves to do, in order, on the story itself: talk it through while there is
+ * Tension to turn into Hope, look back on the session, and only then end the Journey. All
+ * three were on the Time screen, where nothing in Play ever sent anyone.
+ */
+function closing(state, last) {
+  const pairs = state.talked ? [] : tensePairs();
+  // Lit only when a talk would give somebody Hope back; otherwise it is there, but quiet.
+  const worn = pairs.some((p) => p.some((c) => (c.state?.hope ?? maxHope(c)) < maxHope(c)));
+  const owed = debriefDue();
+  // Exactly one of these is lit: the talk, the debrief, the ending, or the road.
+  const lit = worn && (owed || !last) ? "talk" : owed ? "debrief" : last ? "end" : "road";
+  return [
+    pairs.length ? { label: "Talk it through", act: "talk", primary: lit === "talk", hint: "Tension goes down, Hope comes back" } : null,
+    owed ? { label: "End the session", href: "#/time/debrief", primary: lit === "debrief", hint: "Look back, and get better at something" } : null,
+    last ? { ...last, primary: lit === "end" } : null,
+    { label: "Keep driving", act: "road", primary: lit === "road", hint: "The story is not done yet" }
+  ].filter(Boolean);
+}
+
+/** A card moved the Tension between two Travelers: say so with a button, not a rule to look up. */
+function tensionChoice(state) {
+  if (state.tensionCue === "up" && risingTension().length) {
+    return { label: "Raise the Tension", act: "raise", primary: true, hint: "Choose who feels it more" };
+  }
+  if (state.tensionCue === "down" && tensePairs().length) {
+    return { label: "Talk it through", act: "talk", primary: true, hint: "Tension goes down, Hope comes back" };
+  }
+  return null;
+}
+
 /**
  * Each beat is what is happening now, what the table should do about it, and two to four
  * buttons. Every button either advances the story or opens the screen that resolves it —
@@ -228,14 +281,13 @@ export function beatFor(state = director()) {
   if (ladder.id === "stop-resolved" && state.beat === "idle") {
     return { id: "wrap", heading: "That is the Stop", now: RESOLVED_LINE,
       you: "Good place to stop for the night. The debrief is where Travelers improve, and it wants the memory fresh.",
-      choices: [{ label: "End the session", href: "#/time/debrief", primary: true },
-                { label: "Keep driving", act: "road" }] };
+      choices: closing(state) };
   }
 
   // The planned Stops are all played: between Stops, say so instead of driving on blind.
   if (ladder.id === "journey-end" && ["idle", "wrap"].includes(state.beat)) {
     return { id: ladder.id, heading: ladder.title, now: ladder.blurb, you: null,
-      choices: [ladder.actions[0], { label: "Keep driving", act: "road" }] };
+      choices: closing(state, { ...ladder.actions[0], hint: "Three dice each, for what comes after" }) };
   }
 
   if (combat?.active) {
@@ -256,69 +308,80 @@ export function beatFor(state = director()) {
       return { id: "opening", heading: "The session opens",
         now: state.now,
         you: "Say it out loud, in character if you like. Then get moving.",
-        choices: [{ label: "Drive on", act: "road", primary: true },
-                  { label: "Something happens here", act: "scene" }] };
+        choices: [{ label: "Drive on", act: "road", primary: true, hint: "See what is out there" },
+                  { label: "Something happens here", act: "scene", hint: "A scene before you set off" }] };
 
     case "road":
       return { id: "road", heading: "On the road",
         now: state.now,
         you: "You can stop for this or leave it in the mirror. Neither is wrong — an encounter is mood, not an obligation.",
         // Someone on the road is an encounter to deal with; a sight is a place you can stop at.
-        choices: [state.roadside ? { label: "Stop and deal with it", act: "encounter", primary: true }
-                  : { label: "Stop here", act: "arrive", primary: true },
-                  { label: "Drive past", act: "road" },
-                  { label: "Roll for it", href: "#/dice" }] };
+        choices: [state.roadside ? { label: "Stop and deal with it", act: "encounter", primary: true, hint: "Play out this meeting" }
+                  : { label: "Stop here", act: "arrive", primary: true, hint: "The story happens at this place" },
+                  { label: "Drive past", act: "road", hint: "See what comes next" },
+                  { label: "Roll for it", href: "#/dice", hint: "You try something that could fail" }] };
 
     case "encounter":
       // A roadside encounter is a scene of its own, not a Stop: deal with it, then drive on.
       return { id: "encounter", heading: "By the road", now: state.now, after: "road",
         you: "Say what you do. Roll if it could go badly. When it is done, the road is still there.",
-        choices: [{ label: "Roll for it", href: "#/dice", primary: true },
-                  { label: "Back on the road", act: "road" },
-                  { label: "Stay — this is where we stop", act: "arrive" }] };
+        choices: [{ label: "Roll for it", href: "#/dice", primary: true, hint: "You try something that could fail" },
+                  { label: "Back on the road", act: "road", hint: "This meeting is over" },
+                  { label: "Stay — this is where we stop", act: "arrive", hint: "The story happens at this place" }] };
 
     case "arrived":
       return { id: "arrived", heading: "You have arrived", now: state.now,
         you: "Look around and talk to somebody. Do not solve it yet — find out who is here first.",
-        choices: [{ label: "Someone approaches", act: "scene", primary: true },
-                  { label: "Look around", act: "scene" },
-                  { label: "Roll for something", href: "#/dice" }] };
+        choices: [{ label: "Someone approaches", act: "scene", primary: true, hint: "Meet who is here" },
+                  { label: "Look around", act: "scene", hint: "See what this place holds" },
+                  { label: "Roll for something", href: "#/dice", hint: "You try something that could fail" }] };
 
     case "scene":
       // Every third scene at a Stop, the clock is the next thing to press: someone who only
       // ever presses the lit button must still reach the Countdown and the crisis.
+      // A scene before any Stop has the road to go back to: without it, "Something happens here"
+      // led from scene to scene with no way to ever arrive anywhere.
       return { id: "scene", heading: `Scene ${state.scenes}`, now: state.now,
-        after: stop && state.scenes % 3 === 0 ? "pressure" : "scene",
+        after: !stop ? "road" : state.scenes % 3 === 0 ? "pressure" : "scene",
         you: "Say what you do. If it could go badly, roll — one 6 is a success. If it could not, it just works.",
-        choices: [{ label: "Roll for it", href: "#/dice", primary: true },
-                  { label: "Next thing that happens", act: "scene" },
-                  { label: "Time passes", act: "pressure" },
-                  ...(stop ? [{ label: "We have solved it", act: "resolve" }] : [])] };
+        choices: withCue(state, [
+          { label: "Roll for it", href: "#/dice", primary: true, hint: "You try something that could fail" },
+          { label: "Next thing that happens", act: "scene", hint: "Stay and see more" },
+          ...(stop ? [{ label: "Time passes", act: "pressure", hint: "This scene is finished. The trouble grows" },
+            { label: "We have solved it", act: "resolve", hint: "The trouble here is over" }]
+            : [{ label: "Back on the road", act: "road", hint: "Drive on to somewhere new" }])]) };
 
     case "pressure":
       return { id: "pressure", heading: "It gets worse", now: state.now,
         you: "That is the Countdown. It fires when the scene stalls or time passes, and it does not go backwards.",
-        choices: [{ label: "Deal with it", act: "scene", primary: true },
-                  { label: "Roll for it", href: "#/dice" },
-                  { label: "More time passes", act: "pressure" }] };
+        choices: [{ label: "Play it out", act: "scene", primary: true, hint: "One more scene about this" },
+                  { label: "Roll for it", href: "#/dice", hint: "You try something that could fail" },
+                  { label: "More time passes", act: "pressure", hint: "Nothing left to do here. The trouble grows" }] };
 
     case "crisis":
       return { id: "crisis", heading: "This is the crisis", now: state.now,
         you: "Everything this place had is on the table. Settle it, or cut your losses and drive.",
-        choices: [{ label: "It comes to a fight", href: "#/combat", primary: true },
-                  { label: "Talk it down", href: "#/dice" },
-                  { label: "We solved it", act: "resolve" },
-                  { label: "We drive out and leave it", act: "leave" }] };
+        // Talking is lit, not fighting: the fight is the longest and riskiest way out, and a
+        // newcomer presses whatever is lit.
+        choices: [{ label: "Talk it down", href: "#/dice", primary: true, hint: "One roll to win the other side over" },
+                  { label: "It comes to a fight", href: "#/combat", hint: "Risky, and it takes a while" },
+                  { label: "We solved it", act: "resolve", hint: "Once you have settled it" },
+                  { label: "We drive out and leave it", act: "leave", hint: "Run, and leave it unfinished" }] };
 
     case "wrap":
       return { id: "wrap", heading: "That is the Stop", now: state.now,
         you: "Good place to stop for the night. The debrief is where Travelers improve, and it wants the memory fresh.",
-        choices: [{ label: "End the session", href: "#/time/debrief", primary: true },
-                  { label: "Keep driving", act: "road" }] };
+        choices: closing(state) };
 
     default:
       return beatFor({ ...state, beat: "idle" });
   }
+}
+
+/** The Tension a card just moved comes first; the scene's own choices go quiet until then. */
+function withCue(state, choices) {
+  const cue = tensionChoice(state);
+  return cue ? [cue, ...choices.map((c) => ({ ...c, primary: false }))] : choices;
 }
 
 // ------------------------------------------------------------------ keeping in step
@@ -402,6 +465,7 @@ export function advance(act) {
 
   if (act === "arrive") {
     const fresh = saveStop(makeStop(""), { makeActive: true });
+    write({ talked: false });   // a new Stop, and something new to talk through after it
     setActiveStop(fresh.id);
     const now = arrivalLine(fresh, state.roadPlace);
     write({ roadPlace: null });
@@ -418,7 +482,8 @@ export function advance(act) {
       || (stop ? sceneLine(stop) : openingLine());
     say(now, "scene");
     recall();
-    write({ beat: "scene", now, scenes });
+    // The card may already have moved the Tension; the scene's own event can too.
+    write({ beat: "scene", now, scenes, about, tensionCue: cueFrom(now) });
     return;
   }
 
@@ -463,17 +528,21 @@ export function advance(act) {
  */
 export async function soloCard() {
   if (!Settings.solo() || Settings.playMode() === "player") return;
-  const { drawForStory, tiltSentence } = await import("./solo.js");
+  const { drawForStory, tiltSentence, degreeWord } = await import("./solo.js");
   const drawn = await drawForStory({ autoShuffle: true });
   if (!drawn) return;
   const line = drawn.event
     ? `${drawn.note}${drawn.extra ? ` — ${drawn.extra}` : ""}`
     : tiltSentence(drawn.tilt, "This scene");
   say(`Card: ${drawn.card.rank}${{ spades: "♠", hearts: "♥", diamonds: "♦", clubs: "♣" }[drawn.card.suit]}. ${line}`, "card");
-  const card = { suit: drawn.card.suit, rank: drawn.card.rank, line, left: drawn.left, shuffled: drawn.shuffled };
+  const card = { suit: drawn.card.suit, rank: drawn.card.rank, line, left: drawn.left, shuffled: drawn.shuffled,
+    tilt: drawn.tilt ? { good: drawn.tilt.good, much: degreeWord(drawn.tilt) } : null };
   write({ card });
   return card;
 }
+
+/** "A conversation increases / lowers Tension" is something to do, not only to read. */
+const cueFrom = (text) => (/increases Tension/.test(text || "") ? "up" : /lowers Tension/.test(text || "") ? "down" : null);
 
 /** Whose move it is in group play (null with one Traveler): the beat names them. */
 export function whoseTurn(state = director()) {
@@ -494,13 +563,16 @@ export function rollForTurn() {
  * the glass, so it is put back on after.)
  */
 export async function playAct(act) {
+  // Tension is settled inside the moment: the beat, the move and the clock all stay put.
+  if (act === "talk") { if (await talkItThrough()) write({ talked: true, tensionCue: null }); return; }
+  if (act === "raise") { if (await raiseTension()) write({ tensionCue: null }); return; }
   // With two or more Travelers the move passes round the table, one beat each.
   const moves = (director().turn || 0) + 1;
   write({ turn: moves });
   if (act !== "scene") { advance(act); return; }
   const card = await soloCard();
   advance(act);
-  if (card) write({ card });
+  if (card) write({ card, ...(cueFrom(card.line) ? { tensionCue: cueFrom(card.line) } : {}) });
 }
 
 // ==================================================================== screen
@@ -541,10 +613,22 @@ export function settleChoices(state, beat, lastRoll, j) {
   if (!fought && rolled && choices.some((c) => c.primary && c.href === "#/dice") && choices.some((c) => c.act)) {
     const next = choices.find((c) => c.act === beat.after)
       || choices.find((c) => c.act && c.act !== "resolve" && c.act !== "leave") || choices.find((c) => c.act);
-    choices = choices.map((c) => ({ ...c, primary: c === next }));
+    // At the crisis the roll was the talk: a 6 settles it. Without one, cutting your losses is
+    // the next thing to press; the fight and "We solved it" stay there for anyone who wants them.
+    const failed = beat.id === "crisis" && !(lastRoll.dice || []).includes(6);
+    const lit = failed ? choices.find((c) => c.act === "leave") : next;
+    choices = choices.map((c) => ({ ...c, primary: c === lit }));
     rolledNow = true;
   }
   return { choices, rolledNow };
+}
+
+/** One choice on a beat: its name, and in a few plain words what pressing it does. */
+export function choiceButton(c, beat, onclick) {
+  const props = { class: "btn" + (c.primary ? " btn-primary" : "") + (c.hint ? " has-hint" : ""), onclick,
+    "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null };
+  const inside = [el("span", {}, c.label), c.hint ? " " : null, c.hint ? el("small", { class: "choice-hint" }, c.hint) : null];
+  return c.href ? el("a", { ...props, href: c.href }, ...inside) : el("button", { ...props, type: "button" }, ...inside);
 }
 
 function build(rerender) {
@@ -577,20 +661,19 @@ function build(rerender) {
       showCard ? el("p", { class: "beat-card-line" }, state.card.line) : null)));
 
   // ------------------------------------------------------------- the dash
+  const asks = meaningQuestion(state);
   const { choices, rolledNow } = settleChoices(state, beat, lastRoll, j);
   const echo = rolledNow
     ? el("p", { class: "roll-echo" }, el("strong", {}, lastRoll.label || "Roll"), " ", lastRoll.outcome || "", " — say what it means, then press on.")
     : null;
   const actions = el("div", { class: "btn-grid dash-choices" });
   for (const c of choices) {
-    actions.append(c.href
-      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, onclick: c.href === "#/dice" ? rollForTurn : null, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, }, c.label)
-      : el("button", {
-          class: "btn" + (c.primary ? " btn-primary" : ""), "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, 
-          onclick: async () => { await playAct(c.act); rerender(); }
-        }, c.label));
+    actions.append(choiceButton(c, beat, c.href
+      ? (c.href === "#/dice" ? rollForTurn : null)
+      : async () => { await playAct(c.act); rerender(); }));
   }
   const dash = el("section", { class: "dashboard", "aria-label": "Dashboard" },
+    asks ? el("p", { class: "beat-ask" }, asks) : null,
     beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
     whoseTurn() && !getJourney()?.ended ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null, echo, actions);
 

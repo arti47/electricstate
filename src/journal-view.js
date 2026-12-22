@@ -11,7 +11,7 @@ import { getJournal, addJournal, updateJournal, removeJournal, sessionNo, getMem
          listCharacters, getRollLog, getJourney } from "./store.js";
 import { write as jwrite, chapters, bookMarkdown, questionFor, meaningWords, readings, chooseReading, candidates,
          syncChapters, syncMilestones, syncConsequences } from "./journal.js";
-import { director, playAct, whoseTurn, rollForTurn, settleChoices, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
+import { director, playAct, whoseTurn, rollForTurn, settleChoices, choiceButton, meaningQuestion, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
 import { activeStop } from "./stops.js";
 import { Settings } from "./settings.js";
 import { maxHealth, maxHope, tracksBliss, isDronePilot } from "./derived.js";
@@ -90,12 +90,14 @@ export function buildJournal(rerender, state, beat, j) {
   // ------------------------------------------------------------- now
   const { choices, rolledNow } = settleChoices(state, beat, lastRoll, j);
   const showCard = state.card && beat.id === "scene";
+  const asks = meaningQuestion(state);
   wrap.append(el("section", { class: "beat jnow" },
     el("div", { class: "beat-heading" }, beat.heading),
     showCard ? el("div", { class: "jnow-card" }, playingCard(state.card, { flip: false })) : null,
     el("p", { class: "beat-now" }, tidy(beat.now) || "—"),
     showCard ? el("p", { class: "beat-card-line" }, state.card.line) : null,
     rolledNow ? el("p", { class: "roll-echo" }, el("strong", {}, lastRoll.label || "Roll"), " ", lastRoll.outcome || "", " — say what it looked like, then press on.") : null,
+    asks ? el("p", { class: "beat-ask" }, asks, el("small", {}, "Join it to somebody or something already in your story. Stuck? Tap Words.")) : null,
     beat.you ? el("p", { class: "beat-you" }, beat.you) : null,
     whoseTurn() && !getJourney()?.ended ? el("p", { class: "beat-turn" }, `${whoseTurn().name}'s move.`) : null));
 
@@ -106,12 +108,9 @@ export function buildJournal(rerender, state, beat, j) {
     // Only story choices go in the diary: opening the dice writes its own line if a roll
     // happens, and setup links ("Carry on with one", "Plan the road") are not the story.
     const mark = () => { if (!c.href || c.href === "#/combat") addJournal({ kind: "choice", text: c.label }); };
-    grid.append(c.href
-      ? el("a", { class: "btn" + (c.primary ? " btn-primary" : ""), href: c.href, "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, onclick: () => { mark(); if (c.href === "#/dice") rollForTurn(); } }, c.label)
-      : el("button", {
-          class: "btn" + (c.primary ? " btn-primary" : ""), "data-bot": "beat-choice", "data-bot-beat": beat.id, "data-bot-act": c.act || c.href, "data-bot-lit": c.primary ? "1" : null, 
-          onclick: async () => { mark(); haptic(); await playAct(c.act); rerender(); }
-        }, c.label));
+    grid.append(choiceButton(c, beat, c.href
+      ? () => { mark(); if (c.href === "#/dice") rollForTurn(); }
+      : async () => { if (c.act !== "talk" && c.act !== "raise") mark(); haptic(); await playAct(c.act); rerender(); }));
   }
   wrap.append(grid);
 

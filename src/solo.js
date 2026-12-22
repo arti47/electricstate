@@ -45,6 +45,7 @@ export function readTilt(card) {
  * rule; "it goes against you, clearly" is an answer.
  */
 const DEGREE_WORDS = { Low: "a little", Medium: "clearly", High: "a lot", Extreme: "completely" };
+export const degreeWord = (read) => DEGREE_WORDS[read.degree] || "a little";
 const DEGREE_STEP = { Low: 1, Medium: 2, High: 3, Extreme: 4 };
 function tiltMeaning(read) {
   const step = DEGREE_STEP[read.degree] || 1;

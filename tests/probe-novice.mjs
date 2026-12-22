@@ -27,7 +27,7 @@ const reached = new Set();
 const trail = [];
 let deadEnd = null;
 for (let i = 0; i < BUDGET; i++) {
-  const step = await page.evaluate(() => {
+  const step = await page.evaluate((fought) => {
     const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && !e.disabled; };
     const mark = (e, label) => { e.setAttribute("data-novice", "1"); return label; };
     const tray = document.querySelector("#tray:not([hidden])");
@@ -59,14 +59,17 @@ for (let i = 0; i < BUDGET; i++) {
       const b = hit || (tray.querySelector(".result-head") ? tray.querySelector(".tray-close") : roll);
       if (b) pressed = mark(b, b.textContent.trim());
     } else {
-      const b = [...document.querySelectorAll(".mode-tile")].filter(vis)[0]
+      // Talking is what the crisis lights, so the walk asks for a fight on purpose until one has
+      // landed a hit: the fight must still hold up for whoever chooses it.
+      const pick = !fought && [...document.querySelectorAll("#screen [data-bot-beat=crisis][data-bot-act='#/combat']")].filter(vis)[0];
+      const b = pick || [...document.querySelectorAll(".mode-tile")].filter(vis)[0]
         || [...document.querySelectorAll("#screen .btn-primary, .actionbar .btn-primary")].filter(vis)[0]
         // The one sanctioned non-lit press: the ready-made Traveler, the advertised way in.
         || [...document.querySelectorAll("#screen button")].find((x) => vis(x) && /ready-made/.test(x.textContent));
       if (b) pressed = mark(b, b.textContent.trim());
     }
     return { facts, pressed };
-  });
+  }, reached.has("hit"));
   for (const [k, v] of Object.entries(step.facts)) if (v === true) reached.add(k);
   if (step.facts.travelers) reached.add("travelers");
   trail.push(`${step.facts.hash} → ${step.pressed}`);

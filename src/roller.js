@@ -22,6 +22,14 @@ const diceWord = (n) => (n === 1 ? "1 die" : `${n} dice`);
 
 // ============================================================ pure resolution
 
+/** What each attribute is for, as something a person does. */
+const DOING = {
+  strength: "Using the body: force it, fight close, hold on",
+  agility: "Quick or careful: sneak, drive, shoot",
+  wits: "Using the head: notice, know, work it out",
+  empathy: "With people: understand, charm, trick"
+};
+
 /** Roll a pool. Base dice and gear dice stay separate — their 1s cost different things. */
 export function rollPool({ base, gear }, supplied = null) {
   return {
@@ -184,16 +192,19 @@ function build(rerender) {
   // Who is rolling is the vitals bar's switcher above — one control for it, not two.
 
   // attribute: four equal cells, the value large, so none of them wraps onto its own line
-  wrap.append(el("div", { class: "field" }, el("label", {}, "Attribute"),
-    el("div", { class: "attr-pick", role: "group", "aria-label": "Attribute" },
+  // What the Traveler is doing decides the attribute, so ask that. "Which attribute?" is a
+  // question only somebody who knows the rules can answer.
+  const doing = `What is ${(ch.name || "this Traveler").split(" ")[0]} doing?`;
+  wrap.append(el("div", { class: "field" }, el("label", {}, doing),
+    el("div", { class: "attr-pick is-doing", role: "group", "aria-label": doing },
       ...ATTRIBUTES.map((a) => el("button", {
         // The chosen attribute is marked, not lit: Roll is the one lit button here.
         class: "btn" + (pending.attr === a.id ? " is-picked" : ""),
         "aria-pressed": pending.attr === a.id ? "true" : "false",
         "data-bot": "attr-pick", "data-bot-attr": a.id, "data-bot-value": ch.attributes[a.id], "data-bot-picked": pending.attr === a.id ? "1" : null,
         onclick: () => { haptic(); pending.attr = a.id; pending.talents = []; pending.result = null; rerender(); }
-      }, el("span", { class: "attr-name" }, a.label), " ", el("span", { class: "attr-val" }, ch.attributes[a.id])))),
-    // Which one to roll is the first thing a newcomer cannot answer: say what each is for.
+      }, el("span", { class: "attr-name" }, a.label), " ", el("span", { class: "attr-val" }, ch.attributes[a.id]), " ",
+        el("small", { class: "attr-doing" }, DOING[a.id])))),
     el("p", { class: "faint attr-hint" }, ATTRIBUTES.find((a) => a.id === pending.attr)?.blurb || "")));
 
   // Talents that swap one attribute for another: Menacing threatens on Strength,

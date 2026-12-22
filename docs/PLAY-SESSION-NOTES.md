@@ -1,7 +1,7 @@
 # Notes from the coached game, 2026-12-22
 
 One complete one-Stop game with Cade and Nancy, on a phone, coached one step at a time. No code
-was changed. "Coach" means found while the coach learned the game beforehand; "Player" means it
+was changed during the game. "Coach" means found while the coach learned the game beforehand; "Player" means it
 happened, or was asked about, in the session.
 
 | # | Who | Where | What happened | The way around it |
@@ -26,3 +26,10 @@ out into the storm alone", came from a failed roll.
 
 **Not the app:** early on, the chat seemed to keep "running". That was the project's own check
 that tests everything after each reply, not the game.
+
+## Fixed afterwards, with the player's agreement (es-v102)
+
+- **1, 2, 3, 9:** Play itself now offers the talk, the debrief, the ending and the road when each is due.
+- **4, 5, 6:** every choice says what it does; Talk it down is lit at the crisis; "Deal with it" is "Play it out".
+- **7, 8:** the scene asks what the card means, and the dice ask what the Traveler is doing.
+- **Still open:** 10, 11, 12, 13, and the opening line that says "You are still heading for" before the trip has begun.

@@ -949,3 +949,22 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     print no cash, $0 stays. Q2 — solo is two to four (Ch. 8 p. 206); *Carry on with one (house
     rule)* stays, labelled on the button, the step and the glossary. The Stop Countdown table
     ends at 56, so the 61–66 re-roll stays a house ruling.
+- **Coached game 2026-12-22 (`docs/PLAY-CARD.md`, `docs/PLAY-SESSION-NOTES.md`) — Play brings the
+  steps to you.** A first-time player never found the Time and Tension screens, because nothing in
+  Play pointed at them. Pinned in `tests/sweep.mjs` S46–S51. No rule changed.
+  - `closing()` in `session.js` orders what a Stop leaves to do, exactly one lit: **Talk it
+    through** (lit while it would give somebody Hope back, once per Stop, `director.talked`) →
+    **End the session** (while `lifecycle.debriefDue()`) → **End the Journey** → the road. A
+    one-Stop Journey used to skip the debrief.
+  - A Traveler event that raises or lowers Tension sets `director.tensionCue`; the scene then lights
+    **Raise the Tension** / **Talk it through** (`raiseTension()`, `talkItThrough()`), which run
+    in a dialog and leave the beat and the turn alone. A talk after the debrief writes no session
+    log entry: it would earn a second improvement roll.
+  - `whatNow`'s `no-tension` step is setup only: never once the road has begun.
+  - A scene with no Stop offers **Back on the road** instead of Time passes.
+  - Every choice carries a `hint` (`choiceButton()`), "Deal with it" is **Play it out**, and the
+    crisis lights **Talk it down**. After a talk with no 6, **We drive out and leave it** is lit.
+    `probe-novice` therefore picks the fight on purpose until a hit has landed.
+  - `meaningQuestion()` asks what the card means ("How does Floyd make things worse, a little?")
+    from `director.about` and `card.tilt`. The dice ask **What is <name> doing?** with `DOING`
+    under each attribute.
