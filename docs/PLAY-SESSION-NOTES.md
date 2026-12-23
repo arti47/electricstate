@@ -45,3 +45,5 @@ that tests everything after each reply, not the game.
 | 18 | Play | "Why ignore Willy's move?" The label showed where there was nothing to roll. | fixed, es-v103 |
 | 19 | Opening line | "Unusually hot or cold" is printed as an either/or. | open |
 | 20 | Play | Three places to look, and a written line appeared above its scene. | fixed, es-v103 |
+| 21 | Road beat | "What about the other buttons? Why don't I tap them." | open |
+| 22 | Arrival | "What this place needs" was wrong: the Need is what the Travelers want or must have (transcript :9394). | fixed, es-v105 |

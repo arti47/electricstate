@@ -990,3 +990,5 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     `electricState.v1.trace`. Outside the save and its backup, never records typed text, starts
     first in `main.js`, drops its own entries rather than block a save, cleared by Erase all.
   - The roll log keeps 1000 rolls (was 100). Pinned in S55.
+- **A Stop's Need belongs to the Travelers** (transcript :9394), never to the place: "What you need
+  here" in Play, "What the Travelers need here" on the Stop card. Pinned in S56 (es-v105).

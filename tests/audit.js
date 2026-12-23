@@ -18,7 +18,11 @@ async function fresh(page, route) {
     await page.goto(`${base}/index.html`, { waitUntil: "networkidle" });
     loaded = true;
   }
-  await page.evaluate(({ seed, settings, route }) => {
+  await page.evaluate(async ({ seed, settings, route }) => {
+    // Working state outlives the seed: "Deal me one" left its random archetype in the draft,
+    // and one run in ten the next button was that same card, already chosen, doing nothing.
+    (await import("/src/core.js")).resetTransient();
+    localStorage.removeItem("electricState.v1.draft");
     __game.seed(seed, settings);
     document.querySelectorAll(".modal-backdrop").forEach((m) => m.remove());
     document.body.style.removeProperty("overflow");

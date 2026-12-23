@@ -158,7 +158,7 @@ function roadLine() {
 // colon, never inside a sentence.
 function arrivalLine(stop, place = null) {
   const here = String(place || pick(LOCATIONS)).replace(/\.$/, "");
-  return `You stop. The place: ${here}. In the way: ${stop.blocker.replace(/\.$/, "")} — you are not driving through that today. What this place needs: ${String(stop.need).replace(/\.$/, "")}.`;
+  return `You stop. The place: ${here}. In the way: ${stop.blocker.replace(/\.$/, "")} — you are not driving through that today. What you need here: ${String(stop.need).replace(/\.$/, "")}.`;
 }
 
 /** Pulling over for what the road put in front of you: the same people, played out. */

@@ -731,6 +731,19 @@ await t("S55", "…a refused copy keeps the words, and Erase all clears the reco
   expect(!(await traced()).includes("Make a problem report"), "Erase all left the recording behind");
 });
 
+// ---------------------------------------------------------------- S56 (the coached game, round 2)
+await t("S56", "a Stop's need is the Travelers' own (transcript :9394), in Play and in the solo tools", { route: "session", settings: SOLO, seed: "mid" }, async ({ tap, go, visibleText }) => {
+  await tap(/^Start playing/);
+  await tap(/^Drive on/);
+  await tap(/^Stop (here|and)|^Pull over/);
+  for (let i = 0; i < 3 && !/you need here/i.test(await visibleText(".jnow")); i++) await tap(/^Stay|^Stop|^Back on the road|^Drive/).catch(() => {});
+  const arrived = await visibleText(".jnow");
+  expect(/what you need here:/i.test(arrived) && !/place needs/i.test(arrived), `the arrival says: ${arrived.slice(0, 240)}`);
+  await go("#/gm");
+  const card = await visibleText("#screen");
+  expect(/what the travelers need here:/i.test(card) && !/stop also needs/i.test(card), "the Stop card still says the place has the need");
+});
+
 // ---------------------------------------------------------------- report
 await browser.close(); close();
 for (const r of results) console.log(`${r[0] === "ok" ? "  ok " : "  FAIL"}  ${r[1]}  ${r[2]}${r[3] ? `\n         ${r[3]}` : ""}`);
