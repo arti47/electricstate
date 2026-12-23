@@ -6,6 +6,11 @@ import { Settings, set as setSetting, applyTextScale, applyWakeLock, watchTextRo
 import { showToast } from "./ui.js";
 import { icon } from "./icons.js";
 import { mountScene, splash } from "./scene.js";
+import { startTrace } from "./trace.js";
+import { activeCampaignId } from "./store.js";
+
+// First, so an error in anything below is on the record.
+startTrace(activeCampaignId);
 
 applyTheme();
 applyTextScale();

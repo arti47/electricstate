@@ -980,3 +980,13 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     scrolls to the top of its card; anything within a beat keeps the reader's place.
   - "X's move" is `turnLine()`: "Willy rolls next", only where the beat offers a roll.
   - Loose ends live in `docs/PLAY-SESSION-NOTES.md`.
+- **Problem report (es-v104).** Settings → Backup → **Make a problem report**, above Erase all: an
+  optional "What is the problem?", then **Save as a file** or **Copy it all**. When the owner sends
+  one, read it top down: the problem, app version, errors, the screen left for Settings (words and
+  buttons, `[LIT]` marked), Travelers, Journey, story, rolls, taps, and a raw save of that game only
+  (one line of JSON, loads with Import JSON). Built in `src/report.js`.
+  - `src/trace.js` is the recorder: **off until the owner switches on "Record my taps"** (red dot
+    on the gear while on); then screens, taps, dialogs, toasts and errors, last 1000, at
+    `electricState.v1.trace`. Outside the save and its backup, never records typed text, starts
+    first in `main.js`, drops its own entries rather than block a save, cleared by Erase all.
+  - The roll log keeps 1000 rolls (was 100). Pinned in S55.

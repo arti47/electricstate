@@ -38,7 +38,7 @@ async function t(id, title, opts, fn) {
     .filter((e) => e.getClientRects().length && !e.disabled && !e.closest("[hidden]")).map((e) => e.innerText.replace(/\s+/g, " ").trim()), where);
   const visibleText = (sel = "body") => page.evaluate((s) => document.querySelector(s)?.innerText.replace(/\s+/g, " ") || "", sel);
   const named = (role, name) => page.getByRole(role, { name }).filter({ visible: true }).count();
-  try { await fn({ page, tap, go, lit, visibleText, named, W }); if (errors.length) throw new Error("page error: " + errors[0]); results.push(["ok", id, title]); }
+  try { await fn({ page, tap, go, lit, visibleText, named, W }); if (errors.filter((e) => e !== "planted fault").length) throw new Error("page error: " + errors[0]); results.push(["ok", id, title]); }
   catch (e) { results.push(["FAIL", id, title, e.message.split("\n")[0]]); }
   await ctx.close();
 }
@@ -678,6 +678,57 @@ await t("S54", "a new scene starts at its first line, and earlier pages wait beh
   expect(lastBtn <= 730, "the lit button is off screen");
   await page.locator("summary", { hasText: "Read back" }).click(); await W(300);
   expect((await visibleText("#screen")).includes(opening), "Read back does not hold the last scene");
+});
+
+// ---------------------------------------------------------------- S55 (asked for by the owner)
+await t("S55", "a problem report holds the player's words, the screen they came from, the story, the taps and a save that loads", { route: "session", settings: SOLO, seed: "mid" }, async ({ page, tap, visibleText, W }) => {
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await tap(/^Settings$/); await tap(/^Record my taps$/); await tap(/^Back to Play$/);
+  await tap(/^Start playing/);
+  await tap(/^Write a line \(optional\)$/);
+  await page.getByRole("textbox", { name: "Your line" }).fill("She hears all of it.");
+  await tap(/^Add to the journal$/); await W(300);
+  await tap(/^Drive on/);
+  const beat = (await visibleText(".jnow .beat-now")).slice(0, 30);
+  await page.evaluate(() => { setTimeout(() => { throw new Error("planted fault"); }, 0); }).catch(() => {});
+  await tap(/^Settings$/); await W(300);
+  const open = async () => { await tap(/^Make a problem report$/); return page.getByRole("textbox", { name: /What is the problem/ }); };
+  const check = (r, how) => {
+    for (const [want, what] of [["I do not know what to press", "what the player typed"], ["She hears all of it.", "the line the player wrote"], ["PRESSED → Drive on", "the choice pressed"],
+      ["Audit One", "a Traveler"], ["#/session", "the screen they came from"], ["[LIT]", "the lit button"], ["tap: Drive on", "the tap"], ["planted fault", "the error"]]) expect(r.toLowerCase().includes(want.toLowerCase()), `${how}: the report lacks ${what}`);
+    const came = r.split("## The last screen before Settings")[1].split("## Errors")[0];
+    expect(came.replace(/\s+/g, " ").includes(beat), `${how}: the report does not show the scene the player was on ("${beat}")`);
+    const save = JSON.parse(r.split("## Raw save")[1].split("\n")[1]);
+    expect(Object.keys(save.campaigns).length === 1 && Object.values(save.campaigns)[0].journal.length, `${how}: the save in the report is not this game`);
+  };
+  await (await open()).fill("I do not know what to press");
+  const [file] = await Promise.all([page.waitForEvent("download"), tap(/^Save as a file$/)]);
+  expect(/^electric-state-report-.*\.txt$/.test(file.suggestedFilename()), `the file is called ${file.suggestedFilename()}`);
+  const { readFile } = await import("node:fs/promises");
+  check(await readFile(await file.path(), "utf8"), "file");
+  await (await open()).fill("I do not know what to press");
+  await tap(/^Copy it all$/);
+  check(await page.evaluate(() => navigator.clipboard.readText()), "copy");
+  expect(await page.evaluate(() => localStorage.getItem("electricState.v1").includes("planted fault")) === false, "the recorder writes into the game's own save");
+});
+await t("S55", "…a refused copy keeps the words, and Erase all clears the recording", { route: "settings", settings: SOLO, seed: "mid" }, async ({ page, tap, visibleText, W }) => {
+  const traced = () => page.evaluate(() => localStorage.getItem("electricState.v1.trace") || "");
+  await tap(/^Make a problem report$/); await tap(/^Cancel$/);
+  expect(!(await traced()), "something was recorded before the player said so");
+  await tap(/^Record my taps$/);
+  await page.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("no")); document.execCommand = () => false; });
+  await tap(/^Make a problem report$/);
+  await page.getByRole("textbox", { name: /What is the problem/ }).fill("lost words?");
+  await tap(/^Copy it all$/);
+  expect(await page.getByRole("textbox", { name: /What is the problem/ }).inputValue() === "lost words?", "a refused copy threw away what the player typed");
+  await tap(/^Cancel$/);
+  expect((await traced()).includes("Make a problem report"), "taps are not recorded");
+  await tap(/^Record my taps$/);
+  const stopped = await traced();
+  await tap(/^Check my data$/); await tap(/^Good$/);
+  expect(await traced() === stopped, "it went on recording after being switched off");
+  await tap(/^Erase all$/); await tap(/^Erase$/); await W(300);
+  expect(!(await traced()).includes("Make a problem report"), "Erase all left the recording behind");
 });
 
 // ---------------------------------------------------------------- report

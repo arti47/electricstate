@@ -211,7 +211,7 @@ export const getSessionLog = () => current().sessionLog || [];
 export function clearSessionLog() { current().sessionLog = []; persist(); }
 
 // ------------------------------------------------------------------ roll log
-const ROLL_LOG_CAP = 100;
+const ROLL_LOG_CAP = 1000;   // a whole Journey of rolls: the problem report tells the game from the start
 export function logRoll(entry) {
   const c = current();
   const record = { id: uid(), ts: Date.now(), ...entry };

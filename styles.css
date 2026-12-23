@@ -3152,3 +3152,7 @@ html.is-tight .extras { grid-template-columns: 1fr; }
 .jnow-lines .j-ask { flex-wrap: wrap; }
 .jnow-lines .j-ask input { flex: 1 1 100%; }
 .jnow-lines .j-ask .btn { margin-left: auto; }
+.report-strip { margin-top: 14px; }
+.report-strip .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html[data-recording] #settingsBtn { position: relative; }
+html[data-recording] #settingsBtn::after { content: ""; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--danger); }

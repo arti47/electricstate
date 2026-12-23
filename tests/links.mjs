@@ -73,6 +73,7 @@ const VIEW_ONLY = {
   "src/sheet.js": ["lastShown", "lastOpts"],                                       // what the bar last showed, by id
   "src/sound.js": ["ctx"],
   "src/store.js": ["db", "undoState"],                                             // the store itself
+  "src/trace.js": ["gameId", "cache"],                                              // the recorder: device-wide, each entry names its game
   "src/ui.js": ["openModals"]
 };
 const leaks = [];

@@ -3,10 +3,12 @@ import { $, el } from "./core.js";
 import { Settings } from "./settings.js";
 import { icon } from "./icons.js";
 import { sound } from "./sound.js";
+import { trace } from "./trace.js";
 
 let openModals = 0;
 
 export function showToast(message, kind = "", action = null) {
+  trace("app said", message);
   const t = el("div", { class: "toast" + (kind ? ` is-${kind}` : "") + (action ? " has-action" : ""), role: "status" },
     el("span", { class: "toast-icon" }, icon(kind === "danger" ? "hazard" : "info", { size: 18 })),
     el("span", {}, message));
@@ -37,6 +39,7 @@ export function haptic(kind = "tick") {
 }
 
 export function modal({ title, body, actions = [], dismissible = true, tone = "" }) {
+  trace("dialog", title || "(untitled)");
   return new Promise((resolve) => {
     const prevFocus = document.activeElement;
     const backdrop = el("div", { class: "modal-backdrop" });

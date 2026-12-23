@@ -24,6 +24,7 @@ export const Settings = {
   manualDice: () => isOn("manualDice"),
   keepAwake: () => isOn("keepAwake"),
   hideGmContent: () => isOn("hideGmContent"),
+  recording: () => isOn("recording"),   // the problem-report recorder; only when the player says so
   sound: () => get("sound") !== false,   // on unless switched off
   theme: () => get("theme") || "system",
   textScale: () => Number(get("textScale")) || 1,

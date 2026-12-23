@@ -23,6 +23,8 @@ const GROUP_ROUTE = { "Rolling dice": ["#/dice", "Dice", "dice"], Combat: ["#/co
 const groupMark = (title) => el("span", { class: "group-mark" }, icon(GROUP_ICON[title] || "info", { size: 20 }));
 import { showToast, confirmModal, promptModal, explain, moreMenu, diceRow, related } from "./ui.js";
 import { ARCHETYPES } from "../data.js";
+import { makeReport } from "./report.js";
+import { clearTrace, setRecording } from "./trace.js";
 
 /**
  * Three screens keep their working state in a module variable — the roll on the dice
@@ -306,7 +308,7 @@ export function rollLogScreen() {
           }
         }], "Roll log actions")));
     }
-    wrap.append(explain("Every roll the app has made, newest first, and only the last hundred are kept. With more than one Traveler in play, filter by who rolled — rolls that belong to the table rather than a person sit under Table."));
+    wrap.append(explain("Every roll the app has made, newest first, and only the last thousand are kept. With more than one Traveler in play, filter by who rolled — rolls that belong to the table rather than a person sit under Table."));
 
     if (!log.length) {
       wrap.append(el("div", { class: "empty card" },
@@ -490,6 +492,14 @@ export function settingsScreen(param) {
         el("button", { class: "btn", onclick: doExportReadable }, icon("book", { size: 18 }), "Export as text"),
         el("a", { class: "btn", href: "#/log" }, icon("dice", { size: 18 }), "Roll log"),
         el("button", { class: "btn", onclick: doCheckData }, icon("shield", { size: 18 }), "Check my data")),
+      el("div", { class: "report-strip" },
+        el("p", { class: "faint" }, "Something wrong or confusing? This writes down your game from the start until now, for you to give to Claude."),
+        el("button", { class: "btn btn-block", type: "button", onclick: makeReport }, icon("book", { size: 18 }), "Make a problem report"),
+        el("label", { class: "card-row toggle-row", style: "padding:10px 0" },
+          el("span", { class: "toggle-icon" }, icon("hazard", { size: 20 })),
+          el("span", { style: "flex:1" }, el("strong", {}, "Record my taps"),
+            el("div", { class: "faint" }, "Off until you switch it on. While on, the gear shows a red dot, and the screens you open, the buttons you tap and any errors go in the report.")),
+          el("input", { type: "checkbox", checked: Settings.recording(), "aria-label": "Record my taps", onchange: (e) => setRecording(e.target.checked) }))),
       // The one irreversible-feeling action gets its own strip, apart from the safe ones.
       el("div", { class: "danger-strip" },
         el("span", { class: "danger-mark" }, icon("hazard", { size: 20 })),
@@ -632,7 +642,7 @@ function doImport() {
 
 async function doReset() {
   if (await confirmModal("Erase everything?", "Every Traveler, the Journey and the roll log on this device will be deleted. Export first if you want a copy.", "Erase")) {
-    resetAll(); clearTransientScreens();
+    resetAll(); clearTrace(); clearTransientScreens();
     showToast("All local data erased.", "danger", { label: "Undo", run: () => { undoLast(); window.dispatchEvent(new CustomEvent("hashchange")); } });
     location.hash = "#/home";
   }
