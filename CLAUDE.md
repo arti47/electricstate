@@ -768,7 +768,7 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     already AA-checked. Time's clock is `graphics.skyArc()` — sun along an arc, moon at Night.
   - Splash: two headlights come on. ⓘ is a calm dot until opened.
 - **Play bots.** The play bots come from `arti47/play-bots` (engine changes go there, never
-  here); only `bots/adapters/electricstate/` lives in this repo. Pinned `v1.7.0` in
+  here); only `bots/adapters/electricstate/` lives in this repo. Pinned `v1.8.0` in
   devDependencies; `bots/package.json` makes the adapter CommonJS (the app is ESM).
   - `npm run bots:quick` (solo, p2-gm, p3-co, fixed seeds) · `npm run bots` (all seven modes:
     solo, p2–p4 with a GM bot, p2–p4 GM-less) · `npx play-bots mutate` (12 planted bugs, all
@@ -992,3 +992,15 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
   - The roll log keeps 1000 rolls (was 100). Pinned in S55.
 - **A Stop's Need belongs to the Travelers** (transcript :9394), never to the place: "What you need
   here" in Play, "What the Travelers need here" on the Stop card. Pinned in S56 (es-v105).
+- **Beginner test 2026-12-24 (play-bots 1.8.0, es-v105; `docs/understand-2026-12-24.md`).** Two AI
+  readers went through 66 screens, two AI players each played a whole game. The list there waits for
+  the owner's choice; **no app file changed.**
+  - `bots/adapters/electricstate/understand.js` is the `understand` block: every screen and the
+    moments of a real game, each with its `truth`, its `ask`, and `was` / `said` for three screens the
+    owner once found confusing. `npm run bots:understand` redraws and checks them;
+    `npx play-bots understand pack | play | mark` serve the readers and players. Add a screen there
+    whenever the app gains one.
+  - After fixing, two fresh beginners retry every changed screen before release. Never tell them
+    what changed.
+  - `flows.js` answers the name dialog of **Start another Journey**; skipping it read as "Play never
+    got past setting out".

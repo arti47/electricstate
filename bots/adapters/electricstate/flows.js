@@ -293,7 +293,7 @@ async function beat(ctx, bot) {
   const lit = choices.find((c) => c.lit === "1") || choices[0];
   // The Journey is over (or the table died out): Play offers a new Journey or a new Traveler.
   // The session script takes new Travelers and sets out again rather than walking the wizard.
-  if (lit && /^#\/(settings\/new-journey|create)/.test(lit.act)) { ctx.mem.restart = true; if (/new-journey/.test(lit.act)) { await ctx.screen.tap("beat-choice", { where: { beat: lit.beat, act: lit.act } }); await wait(ctx, 300); } return; }
+  if (lit && /^#\/(settings\/new-journey|create)/.test(lit.act)) { ctx.mem.restart = true; if (/new-journey/.test(lit.act)) { await ctx.screen.tap("beat-choice", { where: { beat: lit.beat, act: lit.act } }); await wait(ctx, 400); await confirm(ctx, 4); await wait(ctx, 300); } return; }
   const style = ctx.style(bot);
   const pick = style === "chaos" && ctx.rng.chance(0.4) ? choices[Math.floor(ctx.rng.next() * choices.length)] : lit;
   ctx.log(bot, `chooses "${pick.text}"`);

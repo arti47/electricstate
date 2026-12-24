@@ -1,0 +1,44 @@
+{
+ "run": [
+  {
+   "id": "r001",
+   "key": "solo@695023188",
+   "mode": "solo",
+   "seed": 695023188,
+   "opts": {
+    "sessions": 3
+   },
+   "found": [
+    "stall: Play never got past setting out"
+   ],
+   "added": "2026-12-24"
+  },
+  {
+   "id": "r002",
+   "key": "p3-gm@695039026",
+   "mode": "p3-gm",
+   "seed": 695039026,
+   "opts": {
+    "sessions": 3
+   },
+   "found": [
+    "stall: Play never got past setting out"
+   ],
+   "added": "2026-12-24"
+  },
+  {
+   "id": "r003",
+   "key": "p4-gm@695046945",
+   "mode": "p4-gm",
+   "seed": 695046945,
+   "opts": {
+    "sessions": 3
+   },
+   "found": [
+    "stall: Play never got past setting out"
+   ],
+   "added": "2026-12-24"
+  }
+ ],
+ "explore": []
+}

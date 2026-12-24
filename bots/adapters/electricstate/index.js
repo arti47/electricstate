@@ -90,6 +90,9 @@ module.exports = {
   // UX bots (npx play-bots ux): repeatable tasks by visible label, the book's own words. See ux.js.
   ux: require("./ux"),
 
+  // Understanding (npx play-bots understand): does a beginner know what to do? See understand.js.
+  understand: require("./understand"),
+
   // Planted bugs: each must be caught by its rule's check (npx play-bots mutate).
   mutants: [
     { id: "success-counts-fives", rule: "roll-success", file: "src/roller.js", find: "export const successes = (r) => countSixes(r.base) + countSixes(r.gear);", replace: "export const successes = (r) => countSixes(r.base) + countSixes(r.gear) + (r.base.includes(5) ? 1 : 0);" },
