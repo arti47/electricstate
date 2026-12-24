@@ -736,7 +736,10 @@ await t("S56", "a Stop's need is the Travelers' own (transcript :9394), in Play 
   await tap(/^Start playing/);
   await tap(/^Drive on/);
   await tap(/^Stop (here|and)|^Pull over/);
-  for (let i = 0; i < 3 && !/you need here/i.test(await visibleText(".jnow")); i++) await tap(/^Stay|^Stop|^Back on the road|^Drive/).catch(() => {});
+  // The road is random: take the first place it offers, and drive on only when it offers none.
+  for (let i = 0; i < 12 && !/you need here/i.test(await visibleText(".jnow")); i++) {
+    await tap(/^Stay|^Stop here|^Stop and/).catch(() => tap(/^Back on the road|^Drive/).catch(() => {}));
+  }
   const arrived = await visibleText(".jnow");
   expect(/what you need here:/i.test(arrived) && !/place needs/i.test(arrived), `the arrival says: ${arrived.slice(0, 240)}`);
   await go("#/gm");
