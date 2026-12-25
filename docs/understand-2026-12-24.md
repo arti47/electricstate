@@ -66,5 +66,5 @@ A last pair rechecked twelve screens after more rewording: nobody was stuck and 
 the character page lights Roll dice when there is nothing to roll; crisis lines give both options
 ("for or against the Travelers"); the four lamps on Play have no words; "4 base, 0 gear" on the dice.
 
-**Rule question:** should an empty tank stop the vehicle? Today the story goes on and the card says so.
-The book has "Out of fuel" as a Blocker (transcript :9225) and asks for approximate track of fuel (:7282).
+**Rule question, answered (es-v107):** an empty tank stops the vehicle, and getting fuel is the next problem.
+Two more fresh beginners read those three screens: both chose the right button each time.

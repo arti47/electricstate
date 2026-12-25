@@ -527,5 +527,36 @@
    "low-contrast": 4,
    "unvisited": 2
   }
+ },
+ {
+  "at": "2026-12-25T07:55:13.300Z",
+  "ease": 98,
+  "fails": 0,
+  "warns": 78,
+  "ease:newbie": 97,
+  "ease:impatient": 98,
+  "ease:rules-veteran": 98,
+  "ease:large-text": 99,
+  "taps:make-traveler": 3,
+  "taps:first-roll": 7,
+  "taps:take-damage": 6,
+  "taps:play-a-beat": 8,
+  "taps:rest-a-shift": 6,
+  "taps:look-up-push": 1,
+  "byPersona": {
+   "newbie": 97,
+   "impatient": 98,
+   "rules-veteran": 98,
+   "large-text": 99
+  },
+  "kinds": {
+   "a11y": 36,
+   "reading-level": 21,
+   "small-target": 12,
+   "repeat-stall": 1,
+   "no-primary": 4,
+   "low-contrast": 4,
+   "unvisited": 2
+  }
  }
 ]

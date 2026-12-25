@@ -218,6 +218,13 @@
       "note": "House-aid name tables; the book prints no name table. Pairs follow the book's own pregen convention."
     },
     {
+      "id": "vehicle-out-of-fuel",
+      "source": "docs/source/core-rulebook-transcript.md:7279 (Ch4 FUEL; Blocker at :9225)",
+      "summary": "Track fuel approximately; when it runs out, being out of fuel is a Blocker.",
+      "marker": "src/stops.js#makeDryStop",
+      "status": "implemented"
+    },
+    {
       "id": "vehicle",
       "source": "docs/source/core-rulebook-transcript.md:3332 (Ch3 YOUR VEHICLE)",
       "summary": "The group shares one vehicle.",

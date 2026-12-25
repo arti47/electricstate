@@ -823,6 +823,41 @@ await t("S63", "an empty tank says so on the road and leads to filling it, with 
   await tap(/^Fill up$/);
   expect(await page.evaluate(() => window.__game.read().journey.fuel) > 0, "the tank is still empty");
 });
+const dryAt = (beat, j = {}) => {
+  const s = onBeat({ beat, stopId: "dry1", firedSeen: 0, now: "The engine dies." }, { j: { fuel: 0, ...j } });
+  Object.assign(s.campaigns.c1.journey, { activeStopId: "dry1", stops: [{ id: "dry1", name: "", createdAt: 1, dry: true, blocker: "Out of fuel", need: "Fuel",
+    setting: { terrain: "Desert", population: "None", communications: "None", size: "Tiny", prosperity: "Poor", weather: "Storm" },
+    conflict: { a: "Farmer", b: "Mobster", over: "Money" }, locations: ["A barn", "A shed", "A well"], mood: ["Hum", "Tape"],
+    countdown: ["One", "Two", "Three"], countdownProgress: beat === "crisis" ? 3 : 0, threat: null, resolved: false }] });
+  if (beat === "crisis") s.campaigns.c1.journey.director.firedSeen = 3;
+  return s;
+};
+const fuelNow = (page) => page.evaluate(() => window.__game.read().journey.fuel);
+await t("S73", "driving on an empty tank stops the car, and getting fuel is the next problem", { route: "session", settings: SOLO, seed: onBeat({ beat: "road", now: "Ahead of you: a bridge." }, { j: { fuel: 0 } }) }, async ({ page, tap, lit, visibleText }) => {
+  await tap(/^Drive past/);
+  const text = await visibleText("#screen");
+  expect(/engine dies/i.test(text) && /fuel/i.test(text), `the card says: ${text.slice(0, 200)}`);
+  const j = await page.evaluate(() => window.__game.read().journey);
+  expect(j.stops.length === 1 && j.stops[0].blocker === "Out of fuel" && j.activeStopId === j.stops[0].id, "no Stop about the fuel");
+  expect((await lit("#screen")).length === 1, "nothing, or too much, is lit");
+});
+await t("S74", "getting past an empty tank puts fuel in it, and the road is open", { route: "session", settings: SOLO, seed: dryAt("scene") }, async ({ page, tap, visibleText }) => {
+  await tap(/^We have solved it/);
+  expect(await fuelNow(page) === 10, `fuel is ${await fuelNow(page)}`);
+  expect(!/tank is empty/i.test(await visibleText("#screen")), "the card still says the tank is empty");
+});
+await t("S74", "filling the tank on the Journey screen also ends an empty-tank Stop", { route: "session", settings: SOLO, seed: dryAt("scene") }, async ({ page, tap, visibleText }) => {
+  await tap(/^Fill the tank$/); await tap(/^Fill up$/);
+  await page.getByLabel("Who pays").selectOption({ label: "Nobody — we found it in the story" });
+  await tap(/^Fill up$/);
+  await page.evaluate(() => { location.hash = "#/session"; }); await page.waitForTimeout(400);
+  expect(/that is the stop/i.test(await visibleText("#screen")), "Play still says the way is blocked");
+});
+await t("S75", "with an empty tank nobody drives away from the crisis", { route: "session", settings: SOLO, seed: dryAt("crisis") }, async ({ page, tap, visibleText }) => {
+  expect(!/drive (out|away)/i.test(await visibleText("#screen")), "the crisis offers to drive away on an empty tank");
+  await tap(/^We get away on foot/);
+  expect(/on foot/i.test(await visibleText("#screen")) && await fuelNow(page) === 0, "leaving on foot filled the tank");
+});
 await t("S64", "a passing message never lands on the buttons", { route: "sheet/a1", settings: SOLO }, async ({ page, tap }) => {
   await page.evaluate(async () => (await import("./src/ui.js")).showToast("Something happened that takes a line or two to say."));
   await page.waitForTimeout(250);

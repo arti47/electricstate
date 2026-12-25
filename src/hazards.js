@@ -6,6 +6,7 @@ import { ACCIDENTS, COMPONENT_DAMAGE, CHASE, CHASE_OBSTACLES, ACCIDENT_REROLL_MO
 import { GEAR, REPAIR } from "../data-tables.js";
 import { harm, maxHope, pushLegality } from "./derived.js";
 import { getCharacter, saveCharacter, listCharacters, logRoll, getJourney, saveJourney } from "./store.js";
+import { outOfFuel } from "./stops.js";
 import { showToast, modal, explain, related, onlyIf } from "./ui.js";
 import { renderVitals } from "./sheet.js";
 import { forfeitNextTurn } from "./combat.js";
@@ -356,6 +357,7 @@ async function driveRoll(ch, label) {
 /** Refuse a manoeuvre the vehicle cannot make, saying why. */
 function canDrive(ch) {
   if (!ch) { showToast("No driver selected."); return false; }
+  if (outOfFuel()) { showToast("The tank is empty. Fill it on the Journey screen before anyone drives.", "danger"); return false; }
   const why = inoperable(getJourney());
   if (why) { showToast(`${why}: the vehicle needs repairs before it moves.`, "danger"); return false; }
   return true;

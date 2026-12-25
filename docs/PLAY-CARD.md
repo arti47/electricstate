@@ -39,6 +39,9 @@ into a written story.
 
 **6. Let the trouble grow**
 - Need sleep? **Rest and sleep** is on the road and after a place is finished.
+- The car runs on fuel, about two drives for half a tank. When the tank is empty the car stops, and
+  **getting fuel is the next problem**. Get it in the story, then **We have solved it**: half a tank.
+  Or fill it yourself: **Fill the tank** → **Fill up**.
 - When a scene feels finished, or you run out of ideas, tap **Time passes** (later
   **More time passes**). The Countdown goes 1/3, 2/3, 3/3.
 - If **Raise the Tension** or **Talk it through** lights up, tap it: a card moved their Tension.

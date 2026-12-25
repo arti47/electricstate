@@ -1015,3 +1015,14 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
     *Continue in Play*, so `probe-novice` walks that screen by hand. `NOVICE_TRACE=1` prints a walk as it goes.
   - `flows.js` answers the name dialog of **Start another Journey**; skipping it read as "Play never
     got past setting out".
+- **An empty tank stops the car (es-v107, the owner's choice).** The book lists "Out of fuel" as a Blocker
+  (transcript :9225) and leaves when fuel runs out to the GM (:7279). `outOfFuel()` / `hasTank()` in `stops.js`
+  are the one test (horse, wagon, bicycle, rowboat and sailing boat have no tank). Pressing Drive while dry passes
+  no time and arrives at `makeDryStop()` (`dry: true`, Blocker "Out of fuel", need Fuel). Solving it on any
+  screen puts in half a tank (house amount, `FUEL.startingFraction`); filling up on the Journey screen
+  resolves it (`reconcile()`). The drive that empties the tank still arrives, with a warning. At a crisis with
+  no fuel, leaving is *We get away on foot*. A rolled "Out of fuel" Blocker empties the tank. Driving rolls are
+  refused while dry. Pinned: unit test, S73–S75. Tests that drive a long road need plenty of `fuel`.
+- Read every exit code before a release, not the last lines of the output: es-v106 went out with two red
+  `bots:rules` cases (the bot looked for "Stabilized"; the title now says "will live"). A full `bots:rules`
+  takes about 15 minutes; one that ends in three is failing early.

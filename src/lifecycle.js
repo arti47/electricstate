@@ -7,7 +7,7 @@ import { maxHealth, maxHope, tracksBliss, needsFood, healsByResting, harm, isSic
 import { listCharacters, saveCharacter, getJourney, saveJourney, logRoll, noteEvent, getSessionLog,
          clearSessionLog, snapshot, undoLast, canUndo, getRollLog } from "./store.js";
 import { talent as findTalent } from "./rules.js";
-import { activeStop, setActiveStop } from "./stops.js";
+import { activeStop, setActiveStop, hasTank, outOfFuel } from "./stops.js";
 import { skyArc, portrait } from "./graphics.js";
 import { icon } from "./icons.js";
 import { subj } from "./pronouns.js";
@@ -152,12 +152,14 @@ export function advanceTime(unit, options = {}) {
     saveCharacter(ch);
   }
 
-  if (unit === "shift" && options.travelled && journey.vehicle) {
+  if (unit === "shift" && options.travelled && outOfFuel(journey)) {
+    notes.push("The tank is empty, so nobody drove anywhere.");
+  } else if (unit === "shift" && options.travelled && hasTank(journey)) {
     const burn = options.gallons ?? 5;
     const fuel = Math.max(0, (journey.fuel ?? 0) - burn);
     saveJourney({ ...journey, fuel });
     notes.push(`Fuel down to ${fuel} gallons.`);
-    if (fuel === 0) notes.push("The tank is dry. That is a Blocker in itself.");
+    if (fuel === 0) notes.push("The tank is empty. Nobody drives on until it is filled.");
   }
 
   if (unit === "shift") {

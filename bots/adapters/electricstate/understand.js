@@ -29,9 +29,14 @@ async function settleDialogs(u) {
 
 async function play(u) { await u.go("session"); await u.wait(500); }
 /** Drive on until the road offers the kind of thing asked for: a place, or somebody. */
+const fuel = (u, n) => edit(u, (c, _chars, gallons) => { c.journey.fuel = gallons; }, n);
 async function road(u, want = "Stop here") {
+  // Looking for one sort of meeting can take many drives: enough fuel for all of them, then
+  // the tank a Journey really starts with, so an empty one never shows up by accident.
+  await fuel(u, 200);
   await play(u); await choose(u, "Start playing"); await choose(u, "Drive on");
   for (let i = 0; i < 14 && !(await offers(u, want)); i++) await choose(u, "Drive past");
+  await fuel(u, 10);
 }
 async function arrive(u) {
   await road(u);
@@ -137,6 +142,8 @@ module.exports = {
     { name: "On the road", truth: "Choose: stop at this place and the story happens here (lit), drive past it to see the next thing, roll dice for something you try, or rest: 5 to 10 hours pass and wounds start to heal.", async open(u) { await road(u); }, ask: "What is the difference between the buttons, and which would you press if you did not like this place?" },
     { name: "On the road, a meeting", truth: "Somebody or something is in the road. Stop and play it out (lit), or drive past; neither is wrong.", async open(u) { await road(u, "Stop and deal with it"); } },
     { name: "By the road", truth: "Play out this short meeting: say what you do, roll if it could fail, then go back on the road.", async open(u) { await road(u, "Stop and deal with it"); await choose(u, "Stop and deal with it"); } },
+    { name: "On the road, the tank empty", truth: "The tank is empty. Stop here (lit) is fine; fill the tank with the link if you have gas or money. Driving past means getting stuck without fuel.", async open(u) { await road(u); await fuel(u, 0); }, ask: "What happens if you press Drive past here?" },
+    { name: "Out of fuel", truth: "The vehicle has stopped because the tank is empty. This is the next problem: meet who is here (lit) and get fuel from the story. If you have bought or found fuel, press Fill the tank.", async open(u) { await road(u); await fuel(u, 0); await choose(u, "Drive past"); }, ask: "What is the problem here, and what are the ways to get past it?" },
     { name: "After a night's rest", truth: "A Shift (5 to 10 hours) has passed and the card says what changed. Go on: drive on, the lit button.", async open(u) { await road(u); await choose(u, "Rest and sleep"); } },
     { name: "Arrived", was: "7e9efda", said: "What this place needs: a place to sleep?", truth: "You are at the place where the story happens. Press 'Someone approaches' to meet somebody, or 'Look around'. The ring marked Trouble is a countdown: it fills as time passes, it is bad, and when it is full everything comes to a head.", async open(u) { await arrive(u); }, ask: "What is the ring that says 0/3, and is it good or bad when it goes up?" },
     { name: "A scene", was: "c83a1dd", said: "Sometimes I have to look at the top and even type things, sometimes at the bottom.", truth: "Say in your own head (or write) what your character does; if it could fail, press 'Roll for it'. Otherwise see the next thing or let time pass. When the characters can get past what is in the way, press 'We have solved it'.", async open(u) { await scene(u); }, ask: "Who decides what your character does here, and how do you tell the app?" },
@@ -150,6 +157,7 @@ module.exports = {
     { name: "Back in the scene after a roll", truth: "The roll is written on the card. Go on: press the lit button for the next thing.", async open(u) { await scene(u); await choose(u, "Roll for it"); await roll(u, [6]); await doneRolling(u); } },
     { name: "It gets worse", truth: "Time passed and the trouble at this place grew one step. Play one more scene about it (lit), or let more time pass and it grows again.", async open(u) { await scene(u); await choose(u, "Time passes"); } },
     { name: "The crisis", truth: "The trouble has come to a head. Choose how to end it: talk it down with one roll (lit), fight, say it is solved once you have settled it, or run.", async open(u) { await crisis(u); }, ask: "Which button is safest, and which one is risky?" },
+    { name: "The crisis, the tank empty", truth: "The trouble has come to a head and there is no fuel to drive away with. Talk it down (lit), fight, say it is solved, or get away on foot and leave it unfinished.", async open(u) { await crisis(u); await fuel(u, 0); } },
     { name: "The crisis, talking failed", truth: "The talk did not work. Fight, or drive out and leave it unfinished.", async open(u) { await crisis(u); await choose(u, "Talk it down"); await roll(u, []); await doneRolling(u); } },
     { name: "The crisis, talking worked", truth: "The talk worked and the trouble is over. Press 'We solved it' (lit).", async open(u) { await crisis(u); await choose(u, "Talk it down"); await roll(u, [6]); await doneRolling(u); } },
     // ---- things going wrong

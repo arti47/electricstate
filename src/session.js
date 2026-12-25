@@ -18,7 +18,7 @@ import { SHIFT_NAMES, FUEL } from "../data.js";
 import { listCharacters, getJourney, saveJourney, noteEvent, getRollLog, addJournal, getJournal, updateJournal, sessionNo } from "./store.js";
 import { journalMode, callback, syncChapters } from "./journal.js";
 import { buildJournal, tidy } from "./journal-view.js";
-import { makeStop, saveStop, activeStop, setActiveStop, advanceCountdown, resolveStop, leaveStop, listStops } from "./stops.js";
+import { makeStop, saveStop, activeStop, setActiveStop, advanceCountdown, resolveStop, leaveStop, listStops, makeDryStop, hasTank, outOfFuel, OUT_OF_FUEL } from "./stops.js";
 import { currentStep } from "./play.js";
 import { Settings } from "./settings.js";
 import { getCombat } from "./combat.js";
@@ -162,6 +162,9 @@ function arrivalLine(stop, place = null) {
   return `You stop. ${place ? "What you saw" : "The place"}: ${here}. In the way: ${stop.blocker.replace(/\.$/, "")} — you are not driving through that today. What you need here: ${String(stop.need).replace(/\.$/, "")}.`;
 }
 
+/** The tank ran dry on the road: the car stops, and getting fuel is what this Stop is about. */
+const DRY_LINE = () => `The engine dies. The tank is empty, and nobody drives on until it is filled. The place: ${String(pick(LOCATIONS)).replace(/\.$/, "")}. What you need here: Fuel.`;
+
 /** Pulling over for what the road put in front of you: the same people, played out. */
 function encounterLine(enc) {
   const who = enc.who || someone();
@@ -239,21 +242,21 @@ function closing(state, last) {
     last ? null : REST,
     owed ? { label: "End the session", href: "#/time/debrief", primary: lit === "debrief", hint: "Get better at something. You can play on after" } : null,
     last ? { ...last, primary: lit === "end" } : null,
-    { label: "Keep driving", act: "road", primary: lit === "road", hint: "The story is not done yet" }
+    { label: "Keep driving", act: "road", primary: lit === "road", hint: outOfFuel() ? "The tank is empty. You will not get far" : "The story is not done yet" }
   ].filter(Boolean);
 }
 
 /** One Shift slept: wounds close, sleep and food are counted, the clock moves on. */
 const REST = { label: "Rest and sleep", act: "rest", hint: "5 to 10 hours pass. Wounds start to heal" };
 
-/** Vehicles that run on something other than gasoline never have an empty tank. */
-const NO_TANK = ["horse", "wagon", "bicycle", "rowboat"];
 /** Out of fuel, said where the story is — it used to be a number on another screen. */
 export function fuelNote(j = getJourney(), beat = "road") {
-  // Said on the road and on arriving, where something can be done about it — not in every scene.
+  if (!j || j.ended || !outOfFuel(j)) return null;
+  // Stopped by the empty tank itself: the way to fill it is there all through the Stop.
+  if (activeStop()?.dry && STOP_BEATS.includes(beat)) return "Bought or found fuel?";
+  // Otherwise said on the road and around a Stop, where something can be done about it.
   if (!["opening", "road", "rested", "arrived", "wrap"].includes(beat)) return null;
-  if (!j?.vehicle || j.ended || (j.fuel ?? 1) > 0 || NO_TANK.includes(j.vehicle.id)) return null;
-  return "The tank is empty. The story goes on anyway; fill up when you like.";
+  return "The tank is empty. Fill it, or you are stuck the next time you drive.";
 }
 
 /** What still stands in the way at this Stop, so "when is this place finished?" has an answer. */
@@ -350,11 +353,11 @@ export function beatFor(state = director()) {
     case "road":
       return { id: "road", heading: "On the road",
         now: state.now,
-        you: "You can stop for this or drive past. Neither is wrong.",
+        you: outOfFuel() ? "Stop for this, or fill the tank before you drive on." : "You can stop for this or drive past. Neither is wrong.",
         // Someone on the road is an encounter to deal with; a sight is a place you can stop at.
         choices: [state.roadside ? { label: "Stop and deal with it", act: "encounter", primary: true, hint: "Play out this meeting" }
                   : { label: "Stop here", act: "arrive", primary: true, hint: "The story happens at this place" },
-                  { label: "Drive past", act: "road", hint: "See what comes next" },
+                  { label: "Drive past", act: "road", hint: outOfFuel() ? "The tank is empty. You will not get far" : "See what comes next" },
                   { label: "Roll for it", href: "#/dice", hint: "You try something that could fail" }, REST] };
 
     case "rested":
@@ -372,9 +375,10 @@ export function beatFor(state = director()) {
                   { label: "Stay — this is where we stop", act: "arrive", hint: "Make this the next Stop: a longer story" }] };
 
     case "arrived":
-      return { id: "arrived", heading: "You have arrived", now: state.now,
+      return { id: "arrived", heading: stop?.dry ? "Out of fuel" : "You have arrived", now: state.now,
         // The ring on the dash is the only sign of the Countdown, and it had no words.
-        you: "Look around and talk to somebody first. The ring marked Trouble, at the bottom, fills as things here get worse. When it is full, it all comes to a head.",
+        you: stop?.dry ? "Find fuel: ask, trade, search or take it. Start with whoever is here. The ring marked Trouble fills as things get worse."
+          : "Look around and talk to somebody first. The ring marked Trouble, at the bottom, fills as things here get worse. When it is full, it all comes to a head.",
         choices: [{ label: "Someone approaches", act: "scene", primary: true, hint: "Meet who is here" },
                   { label: "Look around", act: "scene", hint: "See what this place holds" },
                   { label: "Roll for something", href: "#/dice", hint: "You try something that could fail" }] };
@@ -391,7 +395,7 @@ export function beatFor(state = director()) {
           { label: "Roll for it", href: "#/dice", primary: true, hint: "You try something that could fail" },
           { label: "Next thing that happens", act: "scene", hint: "Stay and see more" },
           ...(stop ? [{ label: "Time passes", act: "pressure", hint: "This scene is finished. The trouble grows" },
-            { label: "We have solved it", act: "resolve", hint: "You can get past what is in the way" }]
+            { label: "We have solved it", act: "resolve", hint: stop.dry ? "You have fuel: half a tank" : "You can get past what is in the way" }]
             : [{ label: "Back on the road", act: "road", hint: "Drive on to somewhere new" }])]) };
 
     case "pressure":
@@ -403,13 +407,15 @@ export function beatFor(state = director()) {
 
     case "crisis":
       return { id: "crisis", heading: "This is the crisis", now: state.now,
-        you: "Settle it now, or drive away from it.",
+        you: outOfFuel() ? "Settle it now, or get away from it." : "Settle it now, or drive away from it.",
         // Talking is lit, not fighting: the fight is the longest and riskiest way out, and a
         // newcomer presses whatever is lit.
         choices: [{ label: "Talk it down", href: "#/dice", attr: "empathy", primary: true, hint: "One Empathy roll to win the other side over" },
                   { label: "It comes to a fight", href: "#/combat", hint: "Risky, and it takes a while" },
-                  { label: "We solved it", act: "resolve", hint: "Once you have settled it" },
-                  { label: "We drive out and leave it", act: "leave", hint: "Run, and leave it unfinished" }] };
+                  { label: "We solved it", act: "resolve", hint: stop?.dry ? "You have fuel: half a tank" : "Once you have settled it" },
+                  // With an empty tank nobody drives anywhere.
+                  outOfFuel() ? { label: "We get away on foot", act: "leave", hint: "Leave it unfinished. The tank stays empty" }
+                    : { label: "We drive out and leave it", act: "leave", hint: "Run, and leave it unfinished" }] };
 
     case "wrap":
       return { id: "wrap", heading: "That is the Stop", now: state.now,
@@ -451,6 +457,8 @@ export function reconcile() {
   }
   if (!state.stopId || !STOP_BEATS.includes(state.beat)) return;
 
+  // Filled up on the Journey screen: an empty tank was all that held you here.
+  if (stop?.dry && stop.id === state.stopId && !stop.resolved && !outOfFuel()) resolveStop(stop.id);
   const mine = listStops().find((x) => x.id === state.stopId);
   if (!mine) { write({ beat: "idle", stopId: null, now: null }); return; }
 
@@ -471,6 +479,15 @@ export function reconcile() {
 }
 
 // --------------------------------------------------------------- the machinery
+/** A new Stop becomes the one in play, and Play says so. */
+function arriveAt(stop, now) {
+  saveStop(stop, { makeActive: true });
+  setActiveStop(stop.id);
+  say(now, "arrive");
+  // A new Stop, and something new to talk through after it.
+  write({ beat: "arrived", now, stopId: stop.id, scenes: 0, firedSeen: 0, talked: false, roadPlace: null, roadside: null });
+}
+
 export function advance(act) {
   const state = director();
   const stop = activeStop();
@@ -483,6 +500,8 @@ export function advance(act) {
   }
 
   if (act === "road") {
+    // An empty tank stops the car: getting fuel is the next problem, not the next stretch of road.
+    if (outOfFuel()) { arriveAt(makeDryStop(), DRY_LINE()); return; }
     // A stretch of road is hours: the clock moves a Shift (driving, not resting; asleep on
     // the Night Shift), so the narration's Shift and the Time screen agree.
     const j = getJourney();
@@ -518,13 +537,14 @@ export function advance(act) {
   }
 
   if (act === "arrive") {
-    const fresh = saveStop(makeStop(""), { makeActive: true });
-    write({ talked: false });   // a new Stop, and something new to talk through after it
-    setActiveStop(fresh.id);
-    const now = arrivalLine(fresh, state.roadPlace);
-    write({ roadPlace: null });
-    say(now, "arrive");
-    write({ beat: "arrived", now, stopId: fresh.id, scenes: 0, firedSeen: 0 });
+    let fresh = makeStop("");
+    // The table can say "Out of fuel" with fuel in the tank. Then this is where it ran out;
+    // for something without a tank it means nothing, so the table is rolled again.
+    for (let i = 0; i < 20 && fresh.blocker === OUT_OF_FUEL && !hasTank(); i++) fresh = makeStop("");
+    if (fresh.blocker === OUT_OF_FUEL && hasTank()) {
+      saveJourney({ ...getJourney(), fuel: 0 });
+      arriveAt(makeDryStop(), DRY_LINE());
+    } else arriveAt(fresh, arrivalLine(fresh, state.roadPlace));
     return;
   }
 
@@ -570,7 +590,8 @@ export function advance(act) {
 
   if (act === "leave") {
     if (stop) leaveStop(stop.id);
-    const now = "You get back in the car and leave it unresolved. It will still be true tomorrow.";
+    const now = outOfFuel() ? "You get away on foot and leave it unresolved. There is still no fuel in the tank."
+      : "You get back in the car and leave it unresolved. It will still be true tomorrow.";
     say(now, "wrap");
     write({ beat: "wrap", now });
   }
@@ -685,7 +706,7 @@ export function settleChoices(state, beat, lastRoll, j) {
     const lit = atCrisis ? choices.find((c) => c.act === (won ? "resolve" : "leave")) : next;
     if (atCrisis) said = won
       ? "It worked. Whoever is behind this gives way, and the trouble here is over."
-      : "No 6: talking did not work. Drive out and leave it, or fight.";
+      : `No 6: talking did not work. ${outOfFuel() ? "Get away on foot" : "Drive out and leave it"}, or fight.`;
     choices = choices.map((c) => ({ ...c, primary: c === lit }));
     // The roll now fills the card, so the way on comes first or it is under the fold.
     if (atCrisis) choices.sort((a, b) => Number(b.primary) - Number(a.primary));

@@ -1286,11 +1286,36 @@ await test("Play opens on a director record some other screen half-wrote", async
   assert.doesNotThrow(() => session.beatFor());
 });
 
+await test("an empty tank stops the car: Play drives nowhere until there is fuel", async () => {
+  const session = await import("../src/session.js");
+  const stops = await import("../src/stops.js");
+  store.resetAll();
+  makeChar({ name: "Driver" });
+  const van = { id: "van", name: "Van", hull: 6 };
+  store.saveJourney({ destination: "x", vehicle: van, fuel: 5, shift: "Morning", day: 1 });
+  session.resetDirector();
+  session.advance("open"); session.advance("road");
+  assert.equal(store.getJourney().fuel, 0, "a Shift of driving burns five gallons");
+  assert.equal(stops.activeStop(), null, "the drive that empties the tank still gets somewhere");
+  const was = store.getJourney().shift;
+  session.advance("road");
+  assert.equal(stops.activeStop().blocker, "Out of fuel");
+  assert.equal(store.getJourney().shift, was, "nobody drove, so no Shift passed");
+  session.advance("resolve");
+  assert.equal(store.getJourney().fuel, 10, "half a tank, as a Journey starts with");
+
+  // Nothing to run out of: a bicycle keeps going, and never meets that Blocker.
+  store.saveJourney({ ...store.getJourney(), stops: [], activeStopId: null, vehicle: { id: "bicycle", name: "Bicycle" }, fuel: 0 });
+  session.advance("road");
+  assert.equal(stops.activeStop(), null, "a bicycle has no tank");
+  for (let i = 0; i < 80; i++) { session.advance("arrive"); assert.notEqual(stops.activeStop().blocker, "Out of fuel"); }
+});
+
 await test("the road rolled on the Journey screen is the road Play drives", async () => {
   const session = await import("../src/session.js");
   store.resetAll();
   makeChar({ name: "Driver" });
-  store.saveJourney({ destination: "x", vehicle: { name: "Van" }, routeFeatures: ["a dry riverbed", "a toll booth"], vehicleDetails: ["smells of pine"] });
+  store.saveJourney({ destination: "x", vehicle: { name: "Van" }, fuel: 1000, routeFeatures: ["a dry riverbed", "a toll booth"], vehicleDetails: ["smells of pine"] });
   session.resetDirector();
   const seen = [];
   for (let i = 0; i < 40 && seen.length < 2; i++) {

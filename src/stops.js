@@ -4,12 +4,25 @@
 import { el, uid, randomInt, d66Pick, d6Pick } from "./core.js";
 import { SETTING, BLOCKERS, NEEDS, CONFLICT_PARTIES, CONFLICT_SUBJECTS, LOCATIONS, ELECTRIC_STATE_ELEMENTS,
          NINETIES_NOSTALGIA, COUNTDOWN_ELEMENTS } from "../data-gm.js";
+import { FUEL } from "../data.js";
 import { getJourney, saveJourney } from "./store.js";
 import { spoiler } from "./ui.js";
 import { ringDial } from "./graphics.js";
 
 
 export const COUNTDOWN_STEPS = 3;
+
+/** The book's own Blocker for an empty tank (transcript :9225). */
+export const OUT_OF_FUEL = "Out of fuel";
+/** Vehicles that run on something other than gasoline never have an empty tank. */
+const NO_TANK = ["horse", "wagon", "bicycle", "rowboat", "sailingBoat"];
+export const hasTank = (j = getJourney()) => !!j?.vehicle && !NO_TANK.includes(j.vehicle.id);
+export const outOfFuel = (j = getJourney()) => hasTank(j) && (j.fuel ?? 1) <= 0;
+/** What solving an empty tank puts back: half a tank, as a Journey starts with. */
+const FOUND_FUEL = Math.round(FUEL.tankGallons * FUEL.startingFraction);
+
+/** The car has stopped: a Stop like any other, whose Blocker is the empty tank. */
+export const makeDryStop = () => ({ ...makeStop(""), blocker: OUT_OF_FUEL, need: "Fuel", dry: true });
 
 /** The canonical Stop shape. Both producers build this, so both can read each other's. */
 export function makeStop(name = "") {
@@ -102,6 +115,8 @@ export function leaveStop(id) {
 export function resolveStop(id) {
   const stop = listStops().find((s) => s.id === id);
   if (!stop) return null;
+  // Getting past an empty tank means there is fuel in it again, whichever screen says so.
+  if (stop.dry && outOfFuel()) saveJourney({ ...getJourney(), fuel: FOUND_FUEL });
   return saveStop({ ...stop, resolved: true, endedAt: Date.now() });
 }
 

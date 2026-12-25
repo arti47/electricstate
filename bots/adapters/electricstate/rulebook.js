@@ -387,7 +387,7 @@ module.exports = {
         await u.go(`sheet/${t.id}`);
         return { title: await deathRoll(u, [6, 6, 6, 2]) };
       },
-      expect: (x) => (/stabilized/i.test(x.title) ? [] : [`A death roll of 6 6 6 2 is three successes: stabilized. The app shows "${x.title}"`]) },
+      expect: (x) => (/stabilized|will live/i.test(x.title) ? [] : [`A death roll of 6 6 6 2 is three successes: stabilized. The app shows "${x.title}"`]) },
     { id: "death-sixes-add-up", kind: "example", rule: "incapacitated-death-rolls", cite: T(5426),
       async run(u) {
         await u.go("home"); const t = (await u.all("traveler"))[0];
@@ -400,7 +400,7 @@ module.exports = {
         return { a, b, c };
       },
       expect: (x) => [/stabilized|dead/i.test(x.a + x.b) ? `One 6, then another: two in total, not yet stable — the app shows "${x.a}" / "${x.b}"` : null,
-        /stabilized/i.test(x.c) ? null : `A third 6 over three rolls is three in total: stabilized. The app shows "${x.c}"`] },
+        /stabilized|will live/i.test(x.c) ? null : `A third 6 over three rolls is three in total: stabilized. The app shows "${x.c}"`] },
     { id: "death-three-failures", kind: "edge", rule: "incapacitated-death-rolls", cite: T(5426),
       async run(u) {
         await u.go("home"); const t = (await u.all("traveler"))[0];
