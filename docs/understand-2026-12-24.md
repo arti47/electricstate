@@ -1,6 +1,6 @@
 # What confuses a beginner (2026-12-24, play-bots 1.8.0, es-v105)
 
-Two AI beginners read 66 screens; two played a whole game. Worst first. Nothing changed in the app yet.
+Two AI beginners read 66 screens; two played a whole game. Worst first. **All 31 were fixed in es-v106** (owner's choice: all). Two fresh beginners then read all 70 screens and two more the changed ones; what they still found is at the end.
 
 
 ## Stops you, or gives you the wrong result
@@ -50,3 +50,21 @@ Two AI beginners read 66 screens; two played a whole game. Worst first. Nothing 
 | 31 | Odd word pairs and leftovers from the paper book | “What she wants: narcissism.” “The place: a scrapyard dog.” “If the table agrees”, “round the table”, “the printed sheet”. | These are idea words from tables, and lines written for a group. | Call them “Ideas for her:”, use lines for one person when playing alone, and keep things that aren't places out of “The place”. |
 
 Pictures: `npm run bots:understand` redraws the screens. Readers: 10 screens stuck, 8 guessed, 33 rough, 15 clear.
+
+
+## After the fixes (es-v106)
+
+| Read by | Screens | Stuck | Guessed |
+|---|---|---|---|
+| First pair, before | 66 | 10 | 8 |
+| Second pair, all screens | 70 | 1 (creation step 4 named only the first thing missing: fixed) | 9 |
+| Third pair, the changed screens | 29 | 0 | 5 answers of 58, none wrong |
+
+A last pair rechecked twelve screens after more rewording: nobody was stuck and none chose a wrong button. Both were unsure (60–64%) what the character page is for when nothing is wrong.
+
+**Still open, not on the list of 31, for the owner to choose:** Time has no single "Sleep" button of its own (Play does);
+the character page lights Roll dice when there is nothing to roll; crisis lines give both options
+("for or against the Travelers"); the four lamps on Play have no words; "4 base, 0 gear" on the dice.
+
+**Rule question:** should an empty tank stop the vehicle? Today the story goes on and the card says so.
+The book has "Out of fuel" as a Blocker (transcript :9225) and asks for approximate track of fuel (:7282).

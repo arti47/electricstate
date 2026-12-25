@@ -7,12 +7,12 @@ import { maxHealth, maxHope, isDronePilot, tracksBliss, usesCash, canRallyAlone 
 import { getCharacter, saveCharacter, deleteCharacter, listCharacters, getJourney } from "./store.js";
 import { talent as findTalent, rule, service } from "./rules.js";
 import { describeTalent } from "./wizard.js";
-import { diceRow, showToast, modal, promptModal, explain, dismissModal, moreMenu, haptic, related, odometer } from "./ui.js";
+import { diceRow, showToast, modal, promptModal, confirmModal, explain, dismissModal, moreMenu, haptic, related, odometer } from "./ui.js";
 import { undoLast } from "./store.js";
 import { helmetGraphic, archetypeGlyph, ringDial, portrait } from "./graphics.js";
 import { syncVignette } from "./scene.js";
 import { icon, gearIcon } from "./icons.js";
-import { GENDERS, genderOf, subj, obj, poss } from "./pronouns.js";
+import { GENDERS, genderOf, subj, Subj, obj, poss } from "./pronouns.js";
 
 // ---------------------------------------------------------------- vitals header
 /**
@@ -162,20 +162,26 @@ function vitalSteppers(ch, patch, kinds = ["health", "hope", "bliss", "permanent
   const hMax = maxHealth(ch), pMax = maxHope(ch);
   const rows = {
     health: () => stepper(isDronePilot(ch) ? "Hull" : "Health", ch.state.health, hMax,
-      (v) => patch((c) => { c.state.health = clamp(v, 0, hMax); }), "health"),
+      async (v) => {
+        // Tapping + on someone dying wiped the death rolls away as if nothing had happened.
+        if (v > 0 && ch.state.health === 0 && !ch.state.stabilized && !isDronePilot(ch)
+          && !(await confirmModal(ch.state.dead ? "Bring back the dead?" : "Skip the death rolls?",
+            `${ch.name || "This Traveler"} ${ch.state.dead ? "has died" : "is dying. Death rolls, or somebody rallying, decide what happens"}. Raise Health by hand only to put a mistake right.`, "Put it right"))) return;
+        patch((c) => { c.state.health = clamp(v, 0, hMax); if (v > 0 && c.state.dead) c.state.dead = false; });
+      }, "health", 0, null, "At 0 you are down"),
     hope: () => stepper("Hope", ch.state.hope, pMax,
-      (v) => patch((c) => { c.state.hope = clamp(v, 0, pMax); }), "hope"),
+      (v) => patch((c) => { c.state.hope = clamp(v, 0, pMax); }), "hope", 0, null, "The will to go on. Pushing dice can cost it"),
     bliss: () => tracksBliss(ch)
       ? stepper("Bliss", ch.state.bliss, null,
           (v) => patch((c) => { c.state.bliss = Math.max(c.state.permanentBliss || 0, v); }), "bliss",
-          ch.state.permanentBliss || 0, blissBar(ch.state.bliss ?? 0, ch.state.permanentBliss ?? 0, ch.state.hope ?? pMax, pMax))   // permanent Bliss is the floor, by rule
+          ch.state.permanentBliss || 0, blissBar(ch.state.bliss ?? 0, ch.state.permanentBliss ?? 0, ch.state.hope ?? pMax, pMax), "The network's pull. Keep it below Hope")   // permanent Bliss is the floor, by rule
       : el("p", { class: "faint" }, "You are a drone: no Bliss, no hunger, no cash."),
     permanentBliss: () => tracksBliss(ch)
       ? stepper("Permanent Bliss", ch.state.permanentBliss, null,
           (v) => patch((c) => {
             c.state.permanentBliss = Math.max(0, v);
             c.state.bliss = Math.max(c.state.bliss, c.state.permanentBliss);
-          }), "bliss")
+          }), "bliss", 0, null, "The part that never fades")
       : null
   };
   return kinds.map((k) => rows[k]()).filter(Boolean);
@@ -296,9 +302,14 @@ function build(ch, rerender) {
     botReadings(grid, "sheet-vitals", ch, { health: ch.state?.health ?? hMax, hMax, hope, pMax, bliss,
       perm: ch.state?.permanentBliss ?? 0, lost: tracksBliss(ch) && bliss >= hope });
   }
-  wrap.append(grid);
   const notes = statusNotes(ch, hMax, pMax, rerender);
-  if (notes) wrap.append(notes);
+  // Down, broken or dead: what to do about it comes first, above everything else on the sheet.
+  // It sat under the portrait, the attributes and the tracks, with its button off the screen.
+  const urgent = !!notes && (ch.state?.dead || ch.state?.health === 0 || ch.state?.hope === 0);
+  const top = el("div", { class: "sheet-now" });
+  if (urgent) { top.append(notes); hero.before(top); }
+  wrap.append(grid);
+  if (notes && !urgent) wrap.append(notes);
 
   // The things you reach for mid-scene. Rally and the death roll appear only when they apply.
   // While a fight is running the sheet is a detour from it: the way back is the lit button.
@@ -308,12 +319,10 @@ function build(ch, rerender) {
   // roll is allowed, so the lit button is the way on — time to come round, or back to Play.
   const dead = !!ch.state?.dead;
   const out = dead || ch.state?.hope === 0 || ((ch.state?.health ?? 1) === 0 && !isDronePilot(ch));
-  if (fighting) wrap.append(el("a", { class: "btn btn-primary btn-block", href: "#/combat", style: "margin-bottom:8px" }, "Back to the fight"));
+  if (fighting && !dead) (urgent ? top : wrap).append(el("a", { class: "btn btn-primary btn-block", href: "#/combat", style: "margin-bottom:8px" }, "Back to the fight"));
   // Stabilized but unable to come round alone: the lit button is someone rallying (on the note).
   const needsHelp = !dead && (ch.state?.health ?? 1) === 0 && !isDronePilot(ch) && !canRallyAlone(ch);
-  if (!fighting && out && !dying && !needsHelp) wrap.append(dead
-    ? el("a", { class: "btn btn-primary btn-block", href: "#/session", style: "margin-bottom:8px" }, "Back to Play")
-    : el("a", { class: "btn btn-primary btn-block", href: "#/time", style: "margin-bottom:8px" }, "Let time pass"));
+  if (!fighting && out && !dying && !needsHelp && !dead) (urgent ? top : wrap).append(el("a", { class: "btn btn-primary btn-block", href: "#/time", style: "margin-bottom:8px" }, "Let time pass"));
   wrap.append(el("div", { class: "btn-grid" },
     // Rolling opens the dice tray over the sheet, already holding this Traveler's pool.
     // Dying, the death roll is the thing to press — not an attribute roll the rules forbid.
@@ -392,13 +401,14 @@ function drawer(card, mark, title, sub, open = false) {
 }
 /** A clamped stepper. At its floor or ceiling the button that cannot move is disabled,
  *  because a control that looks pressable and does nothing reads as a broken app. */
-function stepper(label, value, max, onChange, kind, min = 0, gauge = null) {
+function stepper(label, value, max, onChange, kind, min = 0, gauge = null, says = null) {
   const v = value ?? 0;
   return el("div", { class: "card-row", style: "padding:6px 0" },
     el("div", { style: "flex:1;min-width:0" }, el("strong", {}, label),
       max != null ? el("span", { class: "faint" }, ` / ${max}`) : null,
       max != null ? el("div", { style: "margin-top:6px;max-width:160px" }, pips(v, max, kind, label)) : gauge
-        ? el("div", { style: "margin-top:8px;max-width:160px" }, gauge) : null),
+        ? el("div", { style: "margin-top:8px;max-width:160px" }, gauge) : null,
+      says ? el("small", { class: "track-says" }, says) : null),
     el("div", { class: "stepper" },
       el("button", {
         class: "stepper-btn", "aria-label": `Lower ${label}`, "data-bot": "vital-step", "data-bot-track": label, "data-bot-dir": "down",
@@ -412,16 +422,30 @@ function stepper(label, value, max, onChange, kind, min = 0, gauge = null) {
 }
 
 function statusNotes(ch, hMax, pMax, rerender) {
+  // Dead is not a kind of down: no rally, no rolls, and the way on is right here.
+  if (ch.state.dead) {
+    return el("div", { class: "card", style: "border-left:3px solid var(--danger)" },
+      el("strong", {}, `${ch.name || "This Traveler"} has died`),
+      el("p", { class: "faint" }, "This sheet stays as a record. The others go on, and a new Traveler can join the car."),
+      el("a", { class: "btn btn-primary btn-block", href: "#/session", style: "margin-top:8px" }, "Back to Play"),
+      el("a", { class: "btn btn-block", href: "#/create", style: "margin-top:8px" }, "Make a new Traveler"));
+  }
   const notes = [];
   if (ch.state.health === 0 && isDronePilot(ch)) {
     notes.push(["Disconnected", "The drone's Hull is gone, so you were thrown out of it. Your body is elsewhere, so there are no death rolls — but the drone is dead metal until someone repairs it.", "drones", "repairDrone"]);
   } else if (ch.state.health === 0) {
-    notes.push(["Incapacitated", "You can crawl and mumble. No attribute rolls, no talents. Death rolls each turn until stabilized.",
-      "deathRoll", ch.state.stabilized || ch.state.dead ? "rally" : "death"]);
+    const Name = ch.name || "This Traveler";
+    notes.push(ch.state.stabilized
+      ? ["Incapacitated", canRallyAlone(ch)
+          ? `${Name} will live, but is down: no rolls, no talents. Someone can rally ${obj(ch)} now, or let time pass and ${subj(ch)} comes round.`
+          : `${Name} will live, but is down, and will not come round alone while sick, hungry or cold. Someone has to rally ${obj(ch)}.`, "deathRoll", "rally"]
+      : ["Incapacitated", `${Name} is dying: no rolls, no talents. Roll for death now. Three 6s in total and ${subj(ch)} lives; three rolls without a 6 and ${subj(ch)} dies.`, "deathRoll", "death"]);
   }
-  if (ch.state.hope === 0) notes.push(["Breakdown", "You can talk, move and flee, but cannot roll attributes or use talents until rallied.", "breakdown", "rally"]);
+  if (ch.state.hope === 0) notes.push(["Breakdown", `${ch.name || "This Traveler"} has no Hope left: ${subj(ch)} can talk, move and run, but cannot roll dice or use talents. Someone can rally ${obj(ch)} now (calm ${obj(ch)} down), or let time pass and ${subj(ch)} comes round.`, "breakdown", "rally"]);
   if (tracksBliss(ch) && (ch.state.bliss ?? 0) >= ch.state.hope)
-    notes.push(["Lost in the Electric State", "Bliss has caught your Hope. You cannot leave a neuroscape on your own — someone must pull the helmet off, and that costs everything.", "bliss", "pullOut"]);
+    notes.push(ch.state.wearingCaster
+      ? ["Lost in the Electric State", "Bliss has caught your Hope. You cannot leave a neuroscape on your own — someone must pull the helmet off, and that costs everything.", "bliss", "pullOut"]
+      : ["Lost in the Electric State", `Bliss has caught up with Hope. The helmet is off, so nothing happens yet: keep it off, or ${subj(ch)} could not leave the network alone.`, "bliss", null]);
   if (ch.state.frozen) notes.push(["Frozen", "Whatever just happened stopped you dead. You lose your next turn — clear this once you have sat it out.", "traumaticEvent", "unfreeze"]);
   if (!notes.length) return null;
   return el("div", { style: "margin-top:8px" },
@@ -440,13 +464,14 @@ function statusNotes(ch, hMax, pMax, rerender) {
       action === "death" || action === "rally"
         ? el("button", {
             // lit when waiting cannot bring this Traveler round: someone has to
-            class: "btn btn-block" + (action === "rally" && ch.state.health === 0 && !ch.state.dead && !canRallyAlone(ch) && !getJourney()?.combat?.active ? " btn-primary" : ""),
+            class: "btn btn-block" + (action === "death" ? " has-hint" : "") + (action === "rally" && ch.state.health === 0 && !ch.state.dead && !canRallyAlone(ch) && !getJourney()?.combat?.active ? " btn-primary" : ""),
             style: "margin-top:8px",
             onclick: async () => {
               const { rallyDialog } = await import("./roller.js");
               await rallyDialog(ch, rerender);
             }
-          }, `Someone rallies ${obj(ch)}`)
+          }, el("span", {}, `Someone rallies ${obj(ch)}`), action === "death"
+            ? el("small", { class: "choice-hint" }, `Optional. ${Subj(ch)} can act again, but still has to keep rolling to live`) : null)
         : null,
       action === "unfreeze"
         ? el("button", {

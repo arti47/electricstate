@@ -38,6 +38,7 @@ into a written story.
 6. **Next thing that happens**.
 
 **6. Let the trouble grow**
+- Need sleep? **Rest and sleep** is on the road and after a place is finished.
 - When a scene feels finished, or you run out of ideas, tap **Time passes** (later
   **More time passes**). The Countdown goes 1/3, 2/3, 3/3.
 - If **Raise the Tension** or **Talk it through** lights up, tap it: a card moved their Tension.
@@ -47,8 +48,7 @@ into a written story.
 **7. Finish. Follow the bright button**
 - **Talk it through** → **Good**.
 - **End the session** → **Debrief** → choose what each one learned → **Improvement roll** → **Good**.
-- **End the Journey** → read the dice → **Tell it**.
-- The **‹** arrow → **Write a line (optional)** → write how it ends → **Add to the journal**.
+- **End the Journey** → read the dice → **Finish the Journey**. Write a last line if you like, then **Read your story**.
 
 **8. Read it back**
 - **Book** → open each part. **Save the book as a file** keeps a copy.

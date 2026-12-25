@@ -14,7 +14,7 @@ import { showToast, modal, confirmModal, explain, diceRow, dieFace, haptic } fro
 import { icon } from "./icons.js";
 import { renderVitals } from "./sheet.js";
 import { successSeal, failureStatic, poolPreview } from "./graphics.js";
-import { refer, obj, poss, Subj } from "./pronouns.js";
+import { refer, subj, obj, poss, Subj } from "./pronouns.js";
 import { getCombat, findCombatant, defencePool, damageCombatant, forfeitNextTurn, markActed, bestiaryEntry } from "./combat.js";
 
 /** "1 die", "3 dice". */
@@ -282,7 +282,7 @@ function build(rerender) {
   const carried = weapons.filter(holds);
   const weaponOption = (w) => el("option", { value: w.id, selected: pending.weaponId === w.id }, w.name);
   const weaponSelect = el("select", { "aria-label": "Weapon",
-    onchange: (e) => { pending.weaponId = e.target.value || null; pending.result = null; rerender(); } },
+    onchange: (e) => { pending.weaponId = e.target.value || null; pending.result = null; if (pending.targetId) aimAttr(); rerender(); } },
     el("option", { value: "" }, "No weapon"),
     ...(carried.length ? [el("optgroup", { label: "Carried" }, ...carried.map(weaponOption)),
       el("optgroup", { label: "Other weapons" }, ...weapons.filter((w) => !carried.includes(w)).map(weaponOption))]
@@ -602,7 +602,8 @@ function resultCard(ch, pool, legality, rerender) {
   // the book. Say what happened and why, in one line, every time.
   card.append(el("p", { class: "faint" }, total
     ? `A 6 is a success, and you rolled ${total === 1 ? "one" : total}. It works — say how.`
-    : "No 6, so it did not work. Nothing is spent unless you push."));
+    : r.pushed ? "No 6, so it did not work, even with the push."
+      : `No 6, so it did not work.${legality.may ? " You can leave it there, or push: roll again, for a price." : ""}`));
 
   if (total > 1) card.append(el("p", { class: "faint" }, `${total - 1} extra ${total - 1 === 1 ? "success" : "successes"} — +${total - 1} damage in combat, or a better result elsewhere.`));
 
@@ -617,20 +618,20 @@ function resultCard(ch, pool, legality, rerender) {
         class: "btn btn-block" + (legality.must ? " btn-primary" : ""),
         "data-bot": "roll-push", "data-bot-dice": rerollable,
         onclick: () => doPush(ch, pool, rerender)
-      }, legality.must ? `Push (${diceWord(rerollable)} — a trauma compels you)` : `Push ${diceWord(rerollable)}`));
-      card.append(el("p", { class: "faint" }, "Each 1 on a base die costs a point of Hope; each 1 on a gear die degrades the gear."));
+      }, legality.must ? `Push: roll ${diceWord(rerollable)} again — a trauma compels you` : `Push: roll ${diceWord(rerollable)} again`));
+      card.append(el("p", { class: "faint" }, "A push rolls every die again that is not a 1 or a 6. The price: each 1 you end up with costs a Hope, or wears down your gear if it is on a gear die."));
       // The 1s already showing stay on the table through the push: say what they will cost.
       const baseOnes = r.base.filter((d) => d === 1).length, gearOnes = r.gear.filter((d) => d === 1).length;
       if (baseOnes || gearOnes) card.append(el("p", { class: "faint", style: "color:var(--danger)" },
-        [baseOnes ? `the ${baseOnes === 1 ? "1" : `${baseOnes} 1s`} already on base dice will cost ${baseOnes} Hope` : null,
-         gearOnes ? `the ${gearOnes === 1 ? "1" : `${gearOnes} 1s`} on gear dice will wear the gear by ${gearOnes}` : null]
-          .filter(Boolean).join("; ").replace(/^t/, "T") + " — whatever the re-roll shows."));
+        "If you push, " + [baseOnes ? `the ${baseOnes === 1 ? "1 you already have costs" : `${["", "", "two", "three", "four", "five", "six"][baseOnes] || baseOnes} 1s you already have cost`} ${baseOnes} Hope` : null,
+         gearOnes ? `the ${gearOnes === 1 ? "1 on a gear die wears" : "1s on gear dice wear"} the gear down by ${gearOnes}` : null]
+          .filter(Boolean).join(", and ") + ", whatever you roll next."));
     }
   } else {
     const bits = [];
-    if (r.hopeLost) bits.push(`${r.hopeLost} Hope lost`);
-    if (r.gearDamage) bits.push(`gear reduced by ${r.gearDamage}`);
-    card.append(el("p", { class: "faint" }, bits.join(" · ") || "Pushed at no cost."));
+    if (r.hopeLost) bits.push(`${r.hopeLost} Hope`);
+    if (r.gearDamage) bits.push(`${r.gearDamage} off the gear's bonus`);
+    card.append(el("p", { class: "faint" }, bits.length ? `The push cost ${bits.join(" and ")}.` : "The push cost nothing."));
   }
 
   const weapon = pending.weaponId ? findWeapon(pending.weaponId) : null;
@@ -665,7 +666,7 @@ function resultCard(ch, pool, legality, rerender) {
   const inTray = document.getElementById("tray")?.hidden === false;
   const actions = el("div", { class: "btn-row", style: "margin-top:12px" },
     inTray ? el("button", { class: "btn" + (hitNow ? "" : " btn-primary"), onclick: async () => { const { closeTray } = await import("./router.js"); closeTray(); } }, "Done") : null,
-    el("button", { class: "btn" + (hitNow || inTray ? "" : " btn-primary"), "data-bot": "roll-new", onclick: () => { pending.result = null; rerender(); } }, "New roll"));
+    el("button", { class: "btn" + (hitNow || inTray ? "" : " btn-primary"), "data-bot": "roll-new", onclick: () => { pending.result = null; rerender(); } }, inTray ? "Roll something else" : "New roll"));
   if (!attack) { card.append(actions); return card; }
   if (pending.ambush) {
     const t = refer(pending.targetId ? findCombatant(pending.targetId) : null);
@@ -1003,13 +1004,27 @@ export async function damageDialog(ch, onDone, { amount: preset = null, self = f
     ...COVER.map((c) => el("option", { value: c.armor }, `Cover: ${c.name} (${c.armor})`)),
     // A machine Threat carries its own plating in the bestiary.
     threatArmor ? el("option", { value: threatArmor, selected: true }, `${combatTarget.name}'s own armor (${threatArmor})`) : null);
+  // Whose Health this is about to change, and to what: the dialog named nobody.
+  const onOther = combatTarget && combatTarget.id !== ch.id;
+  const hurtName = (onOther ? combatTarget.name : ch.name) || "Unnamed";
+  const healthNow = (onOther ? (victim ? victim.state?.health : combatTarget.health) : ch.state?.health) ?? 0;
+  const effect = el("p", { class: "damage-effect" });
+  const showEffect = () => {
+    const left = Math.max(0, healthNow - Math.max(0, Number(amount.value) || 0));
+    effect.textContent = `${isDronePilot(victim || {}) ? "Hull" : "Health"} ${healthNow} → ${left}${Number(armor.value) ? ", unless the armor stops some of it" : ""}`;
+  };
+  amount.addEventListener("input", showEffect);
+  amount.addEventListener("change", showEffect);
+  armor.addEventListener("change", showEffect);
+  showEffect();
   const body = el("div", {},
     el("div", { class: "field" }, el("label", {}, "Damage"), amount),
-    el("div", { class: "field" }, el("label", {}, "Armor or cover"), armor));
+    el("div", { class: "field" }, el("label", {}, "Armor or cover"), armor),
+    effect);
 
   // A hit that has already been rolled (`forced`) has to land: no Cancel, no dismissing it.
   const go = await modal({
-    title: "Apply damage", body, dismissible: !forced,
+    title: `${hurtName} takes damage`, body, dismissible: !forced,
     actions: forced ? [{ label: "Apply", value: true, class: "btn-primary" }]
       : [{ label: "Apply", value: true, class: "btn-primary" }, { label: "Cancel", value: false }]
   });
@@ -1073,7 +1088,7 @@ export async function afterHarm(ch, outcome, amount = 0) {
     });
   } else if (outcome === "killed") {
     await modal({
-      title: "Killed outright",
+      title: `${ch.name} is killed outright`,
       body: el("p", {}, `${amount} damage is twice the maximum Health of ${maxHealth(ch)}. No death rolls — time to make a new Traveler.`),
       actions: [{ label: "Understood", value: true, class: "btn-danger" }]
     });
@@ -1090,27 +1105,30 @@ export async function deathRollDialog(ch) {
   const diceCount = nineLives ? 6 : DEATH.rollDice;
 
   // In a fight a turn is a round: one death roll per round, made on this Traveler's turn.
+  // What the last roll did, said in words on whatever comes next: it used to go by in silence.
+  let last = null;
+  const lastRoll = () => (last ? el("div", { class: "death-last" }, diceRow({ base: last.dice }, { mini: true }), el("p", {}, last.text)) : null);
   const fightRound = () => (getCombat()?.active ? getCombat().round : null);
   while (true) {
     const round = fightRound();
     if (round != null && state.round === round) {
       await modal({
-        title: "Death roll",
-        body: el("p", {}, `${ch.name} has made this round's death roll. The next one comes on ${poss(ch)} next turn, in round ${round + 1}.`),
+        title: `Death roll — ${ch.name}`,
+        body: el("div", {}, lastRoll(), el("p", {}, `${ch.name} has made this round's death roll. The next one comes on ${poss(ch)} next turn, in round ${round + 1}.`)),
         actions: [{ label: "Understood", value: true, class: "btn-primary" }]
       });
       break;
     }
-    const body = el("div", {},
-      el("p", { class: "faint" }, `Roll ${diceCount} dice each turn. This roll can never be pushed. Three 6s in total stabilizes you; three rolls without a 6 kills you.`),
+    const body = el("div", {}, lastRoll(),
+      el("p", { class: "faint" }, `${ch.name} is dying. Roll ${diceCount} dice each turn. Three 6s in total and ${subj(ch)} lives; three rolls without a 6 and ${subj(ch)} dies. This roll can never be pushed.`),
       el("div", { class: "card-row" },
-        el("span", {}, "Successes"), el("span", { class: "mono" }, `${state.successes}/${DEATH.successesToStabilize}`)),
+        el("span", {}, "6s so far"), el("span", { class: "mono" }, `${state.successes}/${DEATH.successesToStabilize}`)),
       el("div", { class: "card-row" },
-        el("span", {}, "Failed rolls"), el("span", { class: "mono" }, `${state.failures}/${DEATH.failuresToDie}`)),
+        el("span", {}, "Rolls without a 6"), el("span", { class: "mono" }, `${state.failures}/${DEATH.failuresToDie}`)),
       nineLives ? el("p", { class: "faint" }, "Nine lives: six dice instead of four.") : null);
 
     const action = await modal({
-      title: "Death roll", body, dismissible: false,
+      title: `Death roll — ${ch.name}`, body, dismissible: false,
       actions: [
         { label: "Roll", value: "roll", class: "btn-primary" },
         Settings.manualDice() ? { label: "Enter dice", value: "manual" } : null,
@@ -1129,6 +1147,10 @@ export async function deathRollDialog(ch) {
     }
 
     state = { ...deathRollStep(state, dice), round };
+    const six = countSixes(dice), words = ["no", "one", "two", "three"];
+    last = { dice, text: six
+      ? `${six === 1 ? "One 6" : `${six} 6s`}: ${words[Math.min(3, state.successes)]} of the three ${subj(ch)} needs.`
+      : `No 6: ${state.failures === 3 ? "the third" : words[state.failures]} failed roll${state.failures === 1 ? "" : state.failures === 3 ? "" : "s"} out of three.` };
     const next = structuredClone(getCharacter(ch.id) || ch);
     next.state.death = { successes: state.successes, failures: state.failures, round };
 
@@ -1141,9 +1163,9 @@ export async function deathRollDialog(ch) {
       // Surviving Incapacitation is what triggers the D66 serious injury, so offer it here
       // rather than leaving the player to remember a screen they have not opened yet.
       const go = await modal({
-        title: "Stabilized",
-        body: el("div", {},
-          el("p", {}, "Three successes. The death rolls stop — but you are still Incapacitated until someone rallies you."),
+        title: `${ch.name} will live`,
+        body: el("div", {}, lastRoll(),
+          el("p", {}, `The death rolls stop: ${subj(ch)} is stabilized. ${Subj(ch)} is still down until someone rallies ${obj(ch)}, or time passes.`),
           el("p", { class: "faint" }, "Surviving this means rolling for a serious injury.")),
         actions: [{ label: "Roll for injury", value: "injury", class: "btn-primary" }, { label: "Later", value: false }]
       });
@@ -1154,8 +1176,8 @@ export async function deathRollDialog(ch) {
       next.state.dead = true;
       saveCharacter(next);
       const go = await modal({
-        title: "Dead",
-        body: el("p", {}, "Three failed death rolls. Time to make a new Traveler."),
+        title: `${ch.name} has died`,
+        body: el("div", {}, lastRoll(), el("p", {}, "Three rolls without a 6. The others go on. You can make a new Traveler to join the car.")),
         actions: [{ label: "Make one", value: "new", class: "btn-danger" }, { label: "Not yet", value: false }]
       });
       if (go === "new") location.hash = "#/create";
@@ -1377,6 +1399,22 @@ export function setTarget(id) {
   pending = pending || { charId: null, attr: "strength", gear: 0, modifier: 0, talents: [], opposedId: null, result: null, weaponId: null };
   pending.targetId = id;
   pending.result = null;
+  aimAttr();
+}
+
+/**
+ * An attack starts on the attribute the rules use for it: Strength within arm's reach, Agility
+ * with something that shoots. It used to keep whatever was rolled last, Empathy included. The
+ * four tiles still change it.
+ */
+function aimAttr() {
+  const c = getCombat();
+  const at = (id) => c?.combatants?.find((x) => x.id === id)?.zone;
+  const weapon = pending.weaponId ? findWeapon(pending.weaponId) : null;
+  const apart = at(pending.charId) != null && at(pending.targetId) != null ? at(pending.charId) !== at(pending.targetId) : true;
+  const attr = weapon && weapon.max !== "engaged" && apart ? "agility" : "strength";
+  if (pending.attr !== attr) pending.talents = [];
+  pending.attr = attr;
 }
 
 /** Something hit this Traveler: a clean table (no stale target), then the damage dialog. */

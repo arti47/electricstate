@@ -73,6 +73,7 @@ for (let i = 0; i < BUDGET; i++) {
   for (const [k, v] of Object.entries(step.facts)) if (v === true) reached.add(k);
   if (step.facts.travelers) reached.add("travelers");
   trail.push(`${step.facts.hash} → ${step.pressed}`);
+  if (process.env.NOVICE_TRACE) console.log(trail.length, trail.at(-1)); // watch a walk that goes in circles
   if (!step.pressed) { deadEnd = step.facts.hash; break; }
   if (reached.has("ended")) break;
   await page.click('[data-novice="1"]', { timeout: 3000 }).catch(() => {});
@@ -104,8 +105,9 @@ for (const [tile, expect] of [[1, /#\/gm$/], [2, /#\/sheet\//]]) {
   await c2.close();
 }
 // The Solo screen on its own, the way the book plays it: a Journey ready, the deck on the
-// table, nothing pressed but the lit button. It must get from "Generate a Stop" through
-// the deck's Countdown to the Blocker resolved and the debrief — not draw forever.
+// table. Its lit button is always Continue in Play, so this walk plays by hand on purpose:
+// Generate a Stop, then Draw a card until the deck's Countdown is spent and Blocker resolved
+// lights. After that, lit buttons only, to the debrief — not drawing forever.
 {
   const c3 = await browser.newContext({ viewport: { width: 390, height: 844 } });
   await c3.addInitScript(GAME_HELPERS);
@@ -116,10 +118,18 @@ for (const [tile, expect] of [[1, /#\/gm$/], [2, /#\/sheet\//]]) {
   await p3.waitForTimeout(300);
   let debriefed = false;
   for (let i = 0; i < 260 && !debriefed; i++) {
+    if (process.env.NOVICE_TRACE) console.log("solo", i, await p3.evaluate(() => location.hash));
     const r = await p3.evaluate(() => {
       const vis = (e) => { const x = e.getBoundingClientRect(); return x.width > 0 && x.height > 0 && !e.disabled; };
       const d = document.querySelector(".modal-backdrop:last-of-type .modal");
+      const c = window.__game.read(), played = (c.journey?.stops || []).some((s) => s.resolved);
+      const byHand = (re) => { const b = [...document.querySelectorAll("#screen button")].find((x) => re.test(x.textContent.trim()) && !x.disabled);
+        const fold = b?.closest("details"); if (fold) fold.open = true; return b; };
+      const hand = !d && !played && location.hash === "#/solo"
+        && ([...document.querySelectorAll("#screen .btn-primary")].find((x) => vis(x) && /Blocker resolved/.test(x.textContent))
+          || byHand(c.journey?.activeStopId ? /^Draw a card$/ : /^Generate a Stop$/));
       const t = d ? [...d.querySelectorAll(".btn-primary, button")].filter(vis)[0]
+        : hand ? hand
         : [...document.querySelectorAll("#screen .btn-primary, .actionbar .btn-primary")].filter(vis)[0];
       const log = window.__game.read()?.rollLog || [];
       if (log.some((x) => x.label === "Improvement")) return "done";

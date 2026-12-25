@@ -992,15 +992,26 @@ docs/app/ROADMAP.md                       Stage B checkpoint + ledger + phased r
   - The roll log keeps 1000 rolls (was 100). Pinned in S55.
 - **A Stop's Need belongs to the Travelers** (transcript :9394), never to the place: "What you need
   here" in Play, "What the Travelers need here" on the Stop card. Pinned in S56 (es-v105).
-- **Beginner test 2026-12-24 (play-bots 1.8.0, es-v105; `docs/understand-2026-12-24.md`).** Two AI
-  readers went through 66 screens, two AI players each played a whole game. The list there waits for
-  the owner's choice; **no app file changed.**
+- **Beginner test 2026-12-24 (play-bots 1.8.0; `docs/understand-2026-12-24.md`) — 31 findings, all fixed in es-v106.**
+  Pinned in `tests/sweep.mjs` S57–S72, each red on es-v105. No rule changed.
   - `bots/adapters/electricstate/understand.js` is the `understand` block: every screen and the
-    moments of a real game, each with its `truth`, its `ask`, and `was` / `said` for three screens the
-    owner once found confusing. `npm run bots:understand` redraws and checks them;
-    `npx play-bots understand pack | play | mark` serve the readers and players. Add a screen there
-    whenever the app gains one.
+    moments of a real game, each with its `truth`, its `ask`, and `was` / `said` for screens the owner once
+    found confusing. Add a screen there whenever the app gains one. `understand pack` packs the **last drawn**
+    pictures: run `npx play-bots understand --screens …` first or the readers judge the old app.
   - After fixing, two fresh beginners retry every changed screen before release. Never tell them
     what changed.
+  - `settleChoices()` returns `said` (what the roll decided, in words; the lit button moves first) and `you`
+    (replaces the beat's advice while somebody is down). At the crisis a 6 lights *We solved it*, a miss *We drive out
+    and leave it*. `whoseTurn()` skips anyone at 0 Health or 0 Hope. `rollForTurn(attr)` opens the talk on Empathy.
+  - Beat `rested` / act `rest`: **Rest and sleep** on the road and after a Stop passes one Shift, slept and fed.
+  - `actionBar({ note, wide })`: a reason or a whole-width button gets its own line, so nothing pushes Next off.
+    Creation lists everything still needed. `onlyIf()` heads Neuroscape, Hazards and Driving with when they are for.
+  - `fuelNote()` speaks only on the road, on arrival and after a Stop. **Fill up** can be paid by "Nobody — we found it".
+  - `sinceView()` folds more than four automatic lines. Countdown moves and firsts are only in Read back.
+  - Toasts show under the header, never over the bottom buttons.
+  - A dead sheet offers the way on, never a rescue. + on Health at 0 asks first. A fight with nobody in it suggests
+    a Threat (`suggestThreat()`). Roll the rest picks a vehicle with room for everybody.
+  - The Journey ends on **The End** (an optional last line, then *Read your story*). Solo tools always light
+    *Continue in Play*, so `probe-novice` walks that screen by hand. `NOVICE_TRACE=1` prints a walk as it goes.
   - `flows.js` answers the name dialog of **Start another Journey**; skipping it read as "Play never
     got past setting out".

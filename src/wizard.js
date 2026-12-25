@@ -9,7 +9,7 @@ import { JOURNEY_LENGTH } from "../data-gm.js";
 import { SHARED_ITEMS, GEAR } from "../data-tables.js";
 import { JOURNEY_PLACES, JOURNEY_PURPOSE, ROUTE_FEATURES, VEHICLE_DETAILS, JOURNEY_ROLLS, KICKERS } from "../data-journey.js";
 import { DESTINATIONS as SOLO_DESTINATIONS } from "../data-solo.js";
-import { PREGENS, PREGEN_ERRATA } from "../data-pregens.js";
+import { PREGENS } from "../data-pregens.js";
 import { FIRST_NAMES, SURNAMES, SONGS, DESCRIPTOR_TABLES, GOAL_SEEDS, THREAT_SEEDS, SEED_ROLLS } from "../data-names.js";
 import { maxHealth, maxHope, attributeTotal, qualifiesForBonusTalent, isDronePilot, usesCash } from "./derived.js";
 import { listCharacters, getCharacter, saveCharacter, getJourney, saveJourney, activeCampaignId } from "./store.js";
@@ -151,7 +151,7 @@ function stepAttributes(rerender) {
             "aria-label": attr.label,
             onchange: (e) => { draft.attributes[attr.id] = e.target.value ? +e.target.value : null; rerender(); }
           },
-            el("option", { value: "", selected: current == null }, "—"),
+            el("option", { value: "", selected: current == null }, "Pick"),
             ...options.map((v) => el("option", { value: v, selected: current === v }, v))))));
       }
     }
@@ -319,7 +319,7 @@ function stepIdentity(rerender) {
   // Name — two d100 tables. Pairs follow the book's own pre-made convention.
   const nameInput = el("input", {
     value: draft.name || "", placeholder: "A name that fits 1997",
-    oninput: (e) => { draft.name = e.target.value; }
+    oninput: (e) => { draft.name = e.target.value; refreshBar(); }
   });
   // Gender first: it decides which half of the paired name table the roller takes, and
   // every "he loses his next turn" the app says about this Traveler from here on.
@@ -341,8 +341,8 @@ function stepIdentity(rerender) {
           draft.name = `${splitPairedName(fromD100(FIRST_NAMES), draft)} ${fromD100(SURNAMES)}`;
           rerender();
         }
-      }, "D100")),
-    el("p", { class: "faint" }, "Rolls a first name and a surname. The first-name table is written in pairs, the book's own convention; the roll takes the half that matches the gender above.")));
+      }, "Roll a name")),
+    el("p", { class: "faint" }, "The roll gives a first name that fits, and a surname.")));
 
   wrap.append(rollableField("Dream", "dream", arch?.dreams, rerender));
   wrap.append(rollableField("Flaw", "flaw", arch?.flaws, rerender));
@@ -355,7 +355,7 @@ function stepIdentity(rerender) {
       el("button", {
         class: "btn", "aria-label": "Roll a song",
         onclick: () => { draft.song = fromD100(SONGS); rerender(); }
-      }, "D100"))));
+      }, "Roll a song"))));
 
   // Description — three distinct words to write around.
   const descBox = el("textarea", { rows: 3, oninput: (e) => { draft.description = e.target.value; } }, draft.description || "");
@@ -373,14 +373,14 @@ function stepIdentity(rerender) {
 }
 
 function rollableField(label, key, options, rerender) {
-  const input = el("input", { value: draft[key] || "", oninput: (e) => { draft[key] = e.target.value; } });
+  const input = el("input", { value: draft[key] || "", oninput: (e) => { draft[key] = e.target.value; refreshBar(); } });
   return el("div", { class: "field" },
     el("label", {}, label),
     el("div", { class: "card-row" }, input,
       options ? el("button", {
         class: "btn", "aria-label": `Roll ${label}`,
         onclick: () => { draft[key] = options[Math.floor((d6() - 1) / 2)]; rerender(); }
-      }, "D6") : null));
+      }, `Roll a ${label.toLowerCase()}`) : null));
 }
 
 // --------------------------------------------------------------------- step: gear
@@ -396,22 +396,24 @@ function stepGear(rerender) {
 
   const casters = (arch?.neurocasters || []).map((id, i) => ({ id, slot: i }));
   wrap.append(el("div", { class: "card" }, el("h3", {}, "Neurocaster"),
+    el("p", { class: "faint" }, "A helmet that connects to the network. Pick one, or go without."),
     el("div", { class: "btn-row" },
       ...casters.map(({ id }) => el("button", {
-        class: "btn" + (draft.neurocaster === id ? " btn-primary" : ""),
+        class: "btn" + (draft.neurocaster === id ? " is-picked" : ""), "aria-pressed": String(draft.neurocaster === id),
         onclick: () => { draft.neurocaster = id; rerender(); }
-      }, id ? NEUROCASTERS.find((n) => n.id === id)?.name : "None")),
-      el("button", { class: "btn", onclick: () => { draft.neurocaster = casters[Math.floor((d6() - 1) / 2)].id; rerender(); } }, "D6")),
+      }, id ? NEUROCASTERS.find((n) => n.id === id)?.name : "None — go without")),
+      el("button", { class: "btn", onclick: () => { draft.neurocaster = casters[Math.floor((d6() - 1) / 2)].id; rerender(); } }, "Roll")),
     draft.neurocaster ? el("p", { class: "faint", style: "margin-top:8px" }, casterBlurb(draft.neurocaster)) : null));
 
   if (!isDronePilot(draft)) {
     wrap.append(el("div", { class: "card" }, el("h3", {}, "Personal item"),
+      el("p", { class: "faint" }, "Pick one thing to bring, or none."),
       el("div", { class: "btn-row" },
         ...(arch?.items || []).map((item) => el("button", {
-          class: "btn" + (draft.personalItem === item ? " btn-primary" : ""),
+          class: "btn" + (draft.personalItem === item ? " is-picked" : ""), "aria-pressed": String(draft.personalItem === item),
           onclick: () => { draft.personalItem = item; rerender(); }
         }, item)),
-        el("button", { class: "btn", onclick: () => { draft.personalItem = arch.items[Math.floor((d6() - 1) / 2)]; rerender(); } }, "D6"))));
+        el("button", { class: "btn", onclick: () => { draft.personalItem = arch.items[Math.floor((d6() - 1) / 2)]; rerender(); } }, "Roll"))));
 
     const cash = arch?.cash;
     wrap.append(el("div", { class: "card" }, el("h3", {}, "Starting cash"),
@@ -434,29 +436,29 @@ const casterBlurb = (id) => {
 // ------------------------------------------------------------------ step: journey
 function stepJourney(rerender) {
   const wrap = el("div", {},
-    el("p", { class: "muted" }, "Your Goal is specific and should echo your Dream. Your Threat is whatever stands in its way."));
+    el("p", { class: "muted" }, "What this Traveler is after on this trip, and what stands in the way. You can leave all of these empty and come back later."));
   wrap.append(seedField({
     label: "Personal Goal", key: "goal", wordsKey: "goalWords", table: GOAL_SEEDS,
-    hint: "Three seeds: an act, a thing, a condition. Write one specific objective out of the three.",
+    hint: "Three words to spark an idea: an act, a thing, a condition.",
     rerender
   }));
   wrap.append(seedField({
     label: "Personal Threat", key: "threat", wordsKey: "threatWords", table: THREAT_SEEDS,
-    hint: "Three seeds: who or what, how it reaches you, what it wants.",
+    hint: "Three words to spark an idea: who or what, how, and why.",
     rerender
   }));
 
   // Kicker — what happened just before the Journey. A finished event, so one roll, not seeds.
   const kickerInput = el("input", { value: draft.kicker || "", oninput: (e) => { draft.kicker = e.target.value; } });
   wrap.append(el("div", { class: "field" },
-    el("label", {}, "Kicker"),
+    el("label", {}, "Why now? (the Kicker)"),
     kickerInput,
     el("div", { class: "card-row", style: "margin-top:6px" },
       el("span", { class: "faint" }, "The thing that put you on the road now, rather than next year"),
       el("button", {
-        class: "btn", "aria-label": "Roll a Kicker",
+        class: "btn", "aria-label": "Roll a reason",
         onclick: () => { draft.kicker = fromD100(KICKERS); rerender(); }
-      }, "D100"))));
+      }, "Roll a reason"))));
 
   const journey = getJourney();
   wrap.append(el("div", { class: "card" },
@@ -519,11 +521,20 @@ function problems() {
   if (step === "talents" && draft.talents.length !== talentAllowance())
     out.push(`Choose ${talentAllowance()} talent${talentAllowance() > 1 ? "s" : ""}.`);
   if (step === "identity") {
-    if (!draft.name.trim()) out.push("Your Traveler needs a name.");
-    if (!draft.dream.trim()) out.push("Choose a Dream — it drives advancement.");
-    if (!draft.flaw.trim()) out.push("Choose a Flaw — overcoming it is the arc of the game.");
+    // All of it at once: naming only the first made a name look like all that was missing.
+    const missing = [!draft.name.trim() && "a name", !draft.dream.trim() && "a Dream", !draft.flaw.trim() && "a Flaw"].filter(Boolean);
+    if (missing.length) out.push(`Still needed: ${missing.join(", ")}.`);
   }
   return out;
+}
+
+/** Next and its reason follow the typing: they waited until the field lost the cursor. */
+function refreshBar() {
+  const issue = problems()[0] || "";
+  const next = document.querySelector("#screen .actionbar .btn-primary");
+  const note = document.querySelector("#screen .actionbar .actionbar-note");
+  if (next) next.disabled = !!issue;
+  if (note) { note.textContent = issue; note.hidden = !issue; }
 }
 
 // ------------------------------------------------------------------------ screen
@@ -585,7 +596,8 @@ function build(rerender) {
   // Seven steps, and Next sat below the content of each one.
   wrap.append(...actionBar({
     // A greyed Next with no reason is a dead end: while it is off, the bar says what is missing.
-    lead: el("span", { class: "pool" + (issues.length ? " is-blocked" : "") }, `${draft.step + 1}/${STEPS.length}`, el("small", {}, issues[0] || titles[step])),
+    note: issues[0] || null,
+    lead: el("span", { class: "pool" }, `${draft.step + 1}/${STEPS.length}`, el("small", {}, titles[step])),
     children: [
       draft.step > 0 ? el("button", { class: "btn", onclick: () => { draft.step--; rerender(); } }, "Back") : null,
       draft.step < STEPS.length - 1
@@ -622,7 +634,6 @@ async function choosePregen() {
   const taken = takenArchetypes();
   const order = [...PREGENS].sort((a, b) => taken.has(a.archetype) - taken.has(b.archetype));
   for (const p of order) {
-    const erratum = PREGEN_ERRATA.find((e) => e.id === p.id);
     const used = taken.has(p.archetype);
     // The book prints each one with a paired name — either half can play it. The card is
     // just the person; the two buttons are the choice, in the order the book names them,
@@ -632,9 +643,8 @@ async function choosePregen() {
       (pregenName(p, b.id).startsWith(first) ? 1 : 0) - (pregenName(p, a.id).startsWith(first) ? 1 : 0));
     body.append(el("li", { class: "pregen" + (used ? " is-used" : "") },
       el("div", { class: "card-row" }, el("strong", {}, p.name),
-        el("span", { class: "faint mono", title: "Health / Hope" }, used ? "Already in the group" : `♥${p.health} ✦${p.hope}`)),
+        el("span", { class: "faint mono", title: "Health / Hope" }, used ? "Already in the group" : `Health ${p.health} · Hope ${p.hope}`)),
       el("div", { class: "faint" }, p.blurb),
-      erratum ? el("div", { class: "faint" }, `The printed sheet says Hope ${erratum.printed}; the rules give ${erratum.computed}, which is what the app uses.`) : null,
       el("div", { class: "btn-grid pregen-pick" },
         ...halves.map((g) => el("button", {
           class: "btn", disabled: used, "data-bot": "pregen-pick", "data-bot-pregen": p.id, "data-bot-archetype": p.archetype, "data-bot-gender": g.id,
@@ -748,14 +758,14 @@ function buildJourney(rerender) {
   wrap.append(add(plan,
     el("div", { class: "field" }, el("label", {}, "Starting point"),
       el("div", { class: "card-row" }, startInput,
-        el("button", { class: "btn", "aria-label": "Roll a starting point", onclick: () => save({ start: fromD100(JOURNEY_PLACES) }) }, "D100"))),
+        el("button", { class: "btn", "aria-label": "Roll a starting point", onclick: () => save({ start: fromD100(JOURNEY_PLACES) }) }, "Roll a place"))),
 
     el("div", { class: "field" }, el("label", {}, "Destination"),
       el("div", { class: "card-row" }, destInput,
         el("button", {
           class: "btn", "aria-label": "Roll a destination",
           onclick: () => save({ destination: `${fromD100(JOURNEY_PLACES)} — ${fromD100(JOURNEY_PURPOSE)}` })
-        }, "D100")),
+        }, "Roll a place")),
       el("div", { class: "card-row", style: "margin-top:6px" },
         el("span", { class: "faint" }, "Or the book's own D6"),
         el("button", {
@@ -866,6 +876,7 @@ function buildJourney(rerender) {
   // The Journey is a form you fill in over a few minutes, so what it needs is a running
   // statement of what is still missing and one way out — both pinned, not at the bottom
   // of a page that grows every time you roll something.
+  const living = () => listCharacters().filter((c) => !c.state?.dead).length;
   const missing = [!j.destination && "a destination", !j.vehicle && "a vehicle",
     (j.sharedItems || []).length < 3 && `${3 - (j.sharedItems || []).length} more shared items`].filter(Boolean);
   // Someone who does not know what a good destination or vehicle is should not have to
@@ -875,11 +886,18 @@ function buildJourney(rerender) {
     if (!j.start) patch.start = fromD100(JOURNEY_PLACES);
     // No length chosen: a short Journey, two to four Stops — enough to finish one.
     if (!j.length) patch.length = "short";
-    if (!j.destination) patch.destination = `${fromD100(JOURNEY_PLACES)} — ${fromD100(JOURNEY_PURPOSE)}`;
+    if (!j.destination) {
+      // Not back to where the trip starts.
+      const from = patch.start || j.start;
+      let to = fromD100(JOURNEY_PLACES);
+      for (let i = 0; i < 20 && to === from; i++) to = fromD100(JOURNEY_PLACES);
+      patch.destination = `${to} — ${fromD100(JOURNEY_PURPOSE)}`;
+    }
     if (!j.vehicle) {
       // A road trip, rolled: a motor vehicle that drives on roads. Boats, aircraft, horses and
       // bicycles stay choosable by hand, never handed out by the dice.
-      const base = pick(VEHICLES.filter((v) => ROAD_VEHICLES.includes(v.id)));
+      // Passengers do not include the driver (transcript :6970): everybody has to fit.
+      const base = pick(VEHICLES.filter((v) => ROAD_VEHICLES.includes(v.id) && (v.passengers ?? 0) + 1 >= living()));
       const trait = rollTrait();
       Object.assign(patch, { vehicle: { ...base, label: base.name, traits: [trait], ...applyTrait(base, trait) },
         fuel: Math.round(FUEL.tankGallons * FUEL.startingFraction), hull: null, maneuverability: null, componentHits: 0, chase: null });
@@ -895,7 +913,8 @@ function buildJourney(rerender) {
     haptic("roll");
   };
   wrap.append(...actionBar({
-    lead: el("span", { class: "faint" }, missing.length ? `Still needs ${missing.join(", ")}` : "Ready to set out"),
+    note: missing.length ? `Still needs ${missing.join(", ").replace(/, ([^,]*)$/, " and $1")}. “Roll the rest” fills in all of it.` : null,
+    lead: missing.length ? null : el("span", { class: "faint" }, "Ready to set out"),
     children: missing.length
       ? [el("button", { class: "btn btn-primary", onclick: rollRest }, "Roll the rest"),
          el("a", { class: "btn", href: listCharacters().length ? "#/session" : "#/home" }, "Done")]
@@ -955,7 +974,7 @@ function buildTension(rerender) {
     saveCharacter({ ...from, tension: { ...(from.tension || {}), [toId]: n } });
     rerender();
   };
-  wrap.append(el("p", { class: "faint" }, "Asymmetric on purpose: what you feel toward someone need not be returned. Start at 1 toward one or two others, 0 toward the rest."));
+  wrap.append(el("p", { class: "faint" }, "What is left unsaid between two people: 0 is nothing, 2 is the most. When the two clash, it adds dice. Talking it through lowers it and gives Hope back. High is not bad: it gives more to talk through. Each side has a number of its own."));
   // The whole matrix at a glance: an arrow from each Traveler to each other, heavier and
   // redder as it climbs. Tap an arrow to step it.
   wrap.append(el("div", { class: "card" }, tensionGraph(chars, setTension),
@@ -1018,7 +1037,9 @@ function fuelRow(j, fuel, save) {
     room > 0 && payers.length ? el("button", {
       class: "btn", onclick: async () => {
         const who = el("select", { "aria-label": "Who pays" },
-          ...payers.map((c) => el("option", { value: c.id }, `${c.name || "Unnamed"} — $${c.inventory?.cash ?? 0}`)));
+          ...payers.map((c) => el("option", { value: c.id }, `${c.name || "Unnamed"} — $${c.inventory?.cash ?? 0}`)),
+          // Gas won in the story (siphoned, given, traded) had no way into the tank.
+          el("option", { value: "__found" }, "Nobody — we found it in the story"));
         const gallons = el("input", { type: "number", min: "1", max: String(room), value: String(room), "aria-label": "Gallons" });
         const ok = await modal({
           title: "Fill up",
@@ -1026,10 +1047,11 @@ function fuelRow(j, fuel, save) {
             el("p", { class: "faint" }, `$${gas.price} a gallon. The tank has room for ${room}.`),
             el("div", { class: "field" }, el("label", {}, "Gallons"), gallons),
             el("div", { class: "field" }, el("label", {}, "Who pays"), who)),
-          actions: [{ label: "Pay", value: true, class: "btn-primary" }, { label: "Cancel", value: false }]
+          actions: [{ label: "Fill up", value: true, class: "btn-primary" }, { label: "Cancel", value: false }]
         });
         if (!ok) return;
         const n = clamp(Math.floor(Number(gallons.value) || 0), 0, room);
+        if (n && who.value === "__found") { save({ fuel: fuel + n }); showToast(`${n} gallons in the tank.`); return; }
         const payer = getCharacter(who.value);
         const cost = n * gas.price;
         if (!n) return;

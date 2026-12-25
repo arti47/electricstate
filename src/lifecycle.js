@@ -385,13 +385,14 @@ function build(rerender) {
     el("input", { type: "checkbox", checked: opts[key], "aria-label": label, "data-bot": "time-option", "data-bot-key": key, onchange: (e) => { opts[key] = e.target.checked; } }),
     icon(OPTION_ICON[key] || "info", { size: 18 }), el("span", {}, label));
 
+  wrap.append(el("p", { class: "chip-lead" }, "In that time, everyone:"));
   wrap.append(el("div", { class: "chip-set", role: "group", "aria-label": "What happened" },
     chip("Rested", "resting"), chip("Slept", "slept"), chip("Ate", "fed"), chip("Drove", "travelled")));
   wrap.append(el("details", { class: "chip-more" }, el("summary", {}, "Cold, a Nurse, the network…"),
     el("div", { class: "chip-set" },
       chip("Nurse's care", "nurse"), chip("Cold", "cold"), chip("Extreme cold", "extremeCold"), chip("Neurocast today", "neurocastToday"))));
 
-  wrap.append(el("details", { class: "explain" }, el("summary", {}, "Bigger boundaries"),
+  wrap.append(el("details", { class: "explain" }, el("summary", {}, "End a session or the trip"),
     el("p", { class: "faint" }, "End of session is the debrief where Travelers improve. A week is the interval mental trauma recovers on. Ending the Journey rolls each Traveler's epilogue and closes the campaign."),
     el("div", { class: "btn-row" },
       el("button", { class: "btn", onclick: () => debrief(rerender) }, "End session"),
@@ -435,14 +436,14 @@ function build(rerender) {
   }
 
   // Seven option rows pushed these off the bottom of the screen; they are the point of it.
-  const clock = getJourney() || {};
+  // Each says how long it is: "Stretch" and "Shift" are the book's words, not anybody's.
+  const span = (word, long) => [word, " ", el("small", { class: "choice-hint" }, long)];
   wrap.append(...actionBar({
-    lead: el("span", { class: "pool" }, clock.shift || "Morning", el("small", {}, `Journey day ${clock.day || 1}`)),
+    wide: crossedHere ? el("a", { class: "btn btn-primary", href: "#/session" }, "Back to Play") : null,
     children: [
-      el("button", { class: "btn", "data-bot": "time-stretch", onclick: () => fire("stretch", opts, rerender) }, "Stretch"),
-      el("button", { class: "btn" + (crossedHere ? "" : " btn-primary"), "data-bot": "time-shift", onclick: () => fire("shift", opts, rerender) }, "Shift"),
-      el("button", { class: "btn", "data-bot": "time-day", onclick: () => fire("day", opts, rerender) }, "Day"),
-      crossedHere ? el("a", { class: "btn btn-primary", href: "#/session" }, "Back to Play") : null
+      el("button", { class: "btn", "data-bot": "time-stretch", onclick: () => fire("stretch", opts, rerender) }, ...span("Stretch", "5–10 minutes")),
+      el("button", { class: "btn" + (crossedHere ? "" : " btn-primary"), "data-bot": "time-shift", onclick: () => fire("shift", opts, rerender) }, ...span("Shift", "5–10 hours")),
+      el("button", { class: "btn", "data-bot": "time-day", onclick: () => fire("day", opts, rerender) }, ...span("Day", "4 Shifts"))
     ]
   }));
   return wrap;
@@ -502,7 +503,7 @@ async function epilogue(rerender) {
   const chars = listCharacters();
   if (!chars.length) { showToast("No Travelers."); return; }
   const body = el("div", {},
-    el("p", { class: "faint" }, "Three dice each. A high result is fortune, wealth or happiness; a low one is not. Put the three in any order, decide how much time passes between one and the next, and tell the story round the table."));
+    el("p", { class: "faint" }, `Three dice each. A high result is fortune, wealth or happiness; a low one is not. ${journalMode() ? "In your head, put" : "Put"} the three in any order, decide how much time passes between one and the next, and ${journalMode() ? "imagine how each one goes" : "tell the story round the table"}.`));
   for (const ch of chars) {
     const dice = rollDice(3);
     logRoll({ by: ch.name, label: "Epilogue", dice, outcome: dice.join(" ") });
@@ -510,12 +511,24 @@ async function epilogue(rerender) {
       el("div", { class: "card-row" }, el("strong", {}, ch.name || "Unnamed"), el("span", { class: "mono" }, dice.join(" "))),
       el("div", { class: "faint" }, dice.map((d) => (d >= 5 ? "good fortune" : d >= 3 ? "mixed" : "hard times")).join(" · "))));
   }
-  await modal({ title: "The road ends", body, actions: [{ label: "Tell it", value: true, class: "btn-primary" }] });
+  await modal({ title: "The road ends", body, dismissible: false, actions: [{ label: "Finish the Journey", value: true, class: "btn-primary" }] });
   // Ending the Journey closes the campaign as a record. Nothing set this before, so the
   // home card, Play and Running a session never knew the road had ended.
   saveJourney({ ...(getJourney() || {}), ended: true, endedAt: Date.now() });
   noteEvent("journey", "The Journey ended.");
   rerender();
+  // It used to drop back onto the clock with Shift lit, as if nothing had ended.
+  const solo = journalMode();
+  const last = el("textarea", { rows: 4, "aria-label": "How it ends, in your words", placeholder: "How does it end? (optional)" });
+  const next = await modal({
+    title: "The End",
+    body: el("div", {}, el("p", {}, getJourney()?.destination ? `That was the road to ${getJourney().destination.split(" — ")[0]}.` : "That was the whole Journey."),
+      solo ? el("p", { class: "faint" }, "Write a last line if you like. Both buttons keep it.") : null, solo ? last : null),
+    actions: [solo ? { label: "Read your story", value: "book", class: "btn-primary" } : null,
+      { label: "Done", value: "done", class: solo ? "" : "btn-primary" }].filter(Boolean)
+  });
+  if (solo && last.value.trim()) addJournal({ kind: "mine", text: last.value.trim() });
+  location.hash = next === "book" ? "#/book" : "#/session";
 }
 
 // ------------------------------------------------------------------ debrief
@@ -577,7 +590,7 @@ async function debrief(rerender) {
     }
     await modal({
       title: "This session", body,
-      actions: [{ label: "Debrief", value: true, class: "btn-primary" }]
+      actions: [{ label: "Go on", value: true, class: "btn-primary" }]
     });
   }
 
@@ -638,17 +651,18 @@ async function debriefOne(ch, n) {
     ...ATTRIBUTES.map((a) => el("option", { value: a.id }, `${a.label} ${ch.attributes[a.id]}`)));
 
   const body = el("div", {},
-    el("p", { class: "faint" }, `Say how this Traveler followed the Dream or the Flaw this session. If the table agrees, choose the attribute that best matches what ${subj(ch)} learned.`),
+    el("p", { class: "faint" }, `${journalMode() ? "Think of" : "Say"} how this Traveler followed the Dream or the Flaw this session. ${journalMode() ? "Then" : "If the table agrees,"} choose the attribute that best matches what ${subj(ch)} learned.`),
+    el("p", { class: "faint" }, "One die is rolled. Higher than the attribute, and it goes up by 1. Otherwise you choose a new talent."),
     el("div", { class: "card" }, el("h3", {}, "Dream"), el("p", {}, ch.dream || "—"),
       el("h3", {}, "Flaw"), el("p", {}, ch.flaw || "—")),
     el("div", { class: "field" }, el("label", {}, "Attribute"), attrSelect));
 
   const choice = await modal({
-    title: `Debrief — ${ch.name || "Unnamed"}`, body,
+    title: `What did ${ch.name || "this Traveler"} learn?`, body,
     actions: [
       { label: "Improvement roll", value: "roll", class: "btn-primary" },
-      { label: "Overcame the Flaw — ends improvement", value: "flaw", class: "btn-danger" },
-      { label: "Skip", value: "skip" }
+      { label: "Beat the Flaw: 3 rolls now, none later", value: "flaw", class: "btn-danger" },
+      { label: "Skip, nothing changes", value: "skip" }
     ]
   });
   if (!choice) return false;

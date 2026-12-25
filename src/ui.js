@@ -20,7 +20,11 @@ export function showToast(message, kind = "", action = null) {
       onclick: () => { t.remove(); action.run(); }
     }, action.label));
   }
-  $("#toasts").append(t);
+  // At the top, under the header: at the bottom it sat on the very button to press next.
+  const host = $("#toasts");
+  host.style.top = window.matchMedia("(min-width: 1100px)").matches ? ""
+    : `${Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0) + 8}px`;
+  host.append(t);
   setTimeout(() => t.remove(), action ? 7000 : 4000);
   return t;
 }
@@ -258,12 +262,21 @@ export function promptModal(title, { label = "", value = "", placeholder = "" } 
  * the bar together, so a caller cannot forget the spacer and have the bar cover its own
  * last card. Pass a lead element (a pool size, a shift name) to sit left of the buttons.
  */
-export function actionBar({ lead = null, children = [] } = {}) {
-  const bar = el("div", { class: "actionbar" },
+export function actionBar({ lead = null, note = null, wide = null, children = [] } = {}) {
+  // `note` is a sentence and `wide` a button that each need the whole width: sharing the row
+  // with the other buttons pushed one of them off the edge of a phone.
+  const bar = el("div", { class: "actionbar" + (note || wide ? " is-tall" : "") },
+    note ? el("p", { class: "actionbar-note" }, note) : null,
+    wide ? el("div", { class: "actionbar-inner is-wide" }, wide) : null,
     el("div", { class: "actionbar-inner" }, lead, ...children.filter(Boolean)));
   return [el("div", { class: "actionbar-spacer" }), bar];
 }
 
+
+/** For a screen that is only for one kind of moment: when to be here, and the way back. */
+export function onlyIf(text) {
+  return el("div", { class: "only-if" }, el("p", {}, text, " ", el("a", { class: "tap-link", href: "#/session" }, "Back to Play")));
+}
 
 // ------------------------------------------------------------------ related
 /**

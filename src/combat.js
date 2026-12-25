@@ -6,6 +6,7 @@ import { weapon as findWeapon, rangePenalty } from "./rules.js";
 import { THREATS, ANIMALS } from "../data-npcs.js";
 import { listCharacters, getCharacter, saveCharacter, logRoll, getJourney, saveJourney } from "./store.js";
 import { maxHealth, isDronePilot, harm } from "./derived.js";
+import { activeStop } from "./stops.js";
 import { showToast, modal, promptModal, confirmModal, explain, moreMenu, related } from "./ui.js";
 
 import { rollGender, subj, poss } from "./pronouns.js";
@@ -242,7 +243,7 @@ function build(rerender) {
 
   if (!c) {
     wrap.append(el("div", { class: "card has-band" }, sceneBand("crisis"),
-      el("p", { class: "faint" }, "Zones, not grids. The side that starts the fight acts first — if that is unclear, roll a die and add the best Wits on each side."),
+      el("p", { class: "faint" }, "The side that started the fight acts first. If nobody can say who that was, roll initiative: a die plus the best Wits on each side."),
       el("div", { class: "btn-row" },
         // The side that starts the fight acts first (transcript :4876): ask which, rather than guess.
         el("button", { class: "btn btn-primary", onclick: async () => {
@@ -294,10 +295,13 @@ function build(rerender) {
   // round loop spins forever on it. Say so, and make adding the other side the button.
   const foes = c.combatants.filter((x) => x.side !== "travelers");
   if (!foes.length) {
+    // Nobody new to the game knows whom to pick from a list of ten: offer one that fits here.
+    const fit = suggestThreat();
     wrap.append(el("div", { class: "card is-up" },
-      el("strong", {}, "Nobody on the other side yet"),
-      el("p", { class: "faint" }, "Add whoever the Travelers are fighting — a Threat from the book, or an animal. Each one gets a card with its health, and the Attack button rolls against it."),
-      el("button", { class: "btn btn-primary btn-block", onclick: () => addThreat(rerender) }, "Add who you are fighting")));
+      el("strong", {}, "Who are you fighting?"),
+      el("p", { class: "faint" }, `${activeStop() ? "Going by what is in the way here, perhaps" : "Perhaps"} this one: ${fit.name}. ${toughness(fit)}.`),
+      el("button", { class: "btn btn-primary btn-block", onclick: () => { putIn(fit, 1); rerender(); } }, `Fight this one: ${fit.name}`),
+      el("button", { class: "btn btn-block", style: "margin-top:8px", onclick: () => addThreat(rerender) }, "Add who you are fighting")));
   } else if (foes.every((x) => (x.health ?? 1) <= 0)) {
     wrap.append(el("div", { class: "card is-up" },
       el("strong", {}, "The other side is down"),
@@ -422,7 +426,7 @@ function combatantCard(combatant, c, rerender) {
     turnAct,
     // With nobody standing on the other side, "Add who you are fighting" or "End the fight" is
     // the lit button: lighting Turn spent as well sent the round loop spinning with no one to fight.
-    el("button", { class: "btn" + (isUp && !turnAct && c.combatants.some((x) => x.side !== "travelers" && (x.health ?? 1) > 0) ? " btn-primary" : ""), onclick: () => update({ acted: true }) }, "Turn spent"),
+    el("button", { class: "btn" + (isUp && !turnAct && c.combatants.some((x) => x.side !== "travelers" && (x.health ?? 1) > 0) ? " btn-primary" : ""), onclick: () => update({ acted: true }) }, "End this turn"),
     // Attacking someone is done from the other side's card — never on your own.
     combatant.side !== "travelers" ? el("button", {
       class: "btn", onclick: async () => {
@@ -578,15 +582,25 @@ async function enemyAttack(combatant, c, rerender) {
     rerender();
     return;
   }
+  // Fighting back and losing used to go straight to a damage box: say how it went first.
+  const dealt = (w.damage ?? 1) + net - 1;
+  if (choice === "react") {
+    await modal({
+      title: close ? `${victim.name} loses the fight back` : `${victim.name} is not quick enough`,
+      body: el("div", {}, el("p", { class: "mono faint" }, `${dice.join(" ")} against ${defDice.join(" ")}`),
+        el("p", {}, `${combatant.name} rolled ${hits === 1 ? "one 6" : `${hits} 6s`}, ${victim.name} ${defence ? (defence === 1 ? "only one" : `only ${defence}`) : "none"}: ${dealt} damage.`)),
+      actions: [{ label: "Good", value: true, class: "btn-primary" }]
+    });
+  }
   const { takeHit } = await import("./roller.js");
-  await takeHit(victim, (w.damage ?? 1) + net - 1, rerender);
+  await takeHit(victim, dealt, rerender);
   rerender();
 }
 
 async function addThreat(rerender) {
   const select = el("select", { "aria-label": "Threat" },
-    ...THREATS.filter((t) => !t.unstatted).map((t) => el("option", { value: t.id }, t.name)),
-    el("optgroup", { label: "Animals" }, ...ANIMALS.map((a) => el("option", { value: a.id }, a.name))));
+    ...THREATS.filter((t) => !t.unstatted).map((t) => el("option", { value: t.id }, `${t.name} — ${toughness(t).toLowerCase()}`)),
+    el("optgroup", { label: "Animals" }, ...ANIMALS.map((a) => el("option", { value: a.id }, `${a.name} — ${toughness(a).toLowerCase()}`))));
   const count = el("input", { type: "number", value: "1", min: "1", "aria-label": "How many" });
   const body = el("div", {},
     el("div", { class: "field" }, el("label", {}, "Threat"), select),
@@ -594,9 +608,13 @@ async function addThreat(rerender) {
   const go = await modal({ title: "Add a threat", body, actions: [{ label: "Add", value: true, class: "btn-primary" }, { label: "Cancel", value: false }] });
   if (!go) return;
 
-  const t = bestiaryEntry(select.value);
+  putIn(bestiaryEntry(select.value), Math.max(1, Number(count.value) || 1));
+  rerender();
+}
+
+/** Put this many of one Threat on the other side. */
+function putIn(t, many) {
   const c = combat();
-  const many = Math.max(1, Number(count.value) || 1);
   // A robot is an "it"; anything with a person inside gets a rolled pronoun, so the app
   // can say what happens to that one rather than to "them".
   const additions = Array.from({ length: many }, (_, i) => ({
@@ -606,7 +624,28 @@ async function addThreat(rerender) {
     health: t.health ?? t.hull ?? 4, threatId: t.id
   }));
   writeCombat({ ...c, combatants: [...c.combatants, ...additions] });
-  rerender();
+}
+
+/** How hard it would be, in words, from the bestiary's own numbers. The app's reading, not a rule. */
+export function toughness(t) {
+  const body = t.health ?? t.hull ?? 4, armor = t.armor || 0, best = Math.max(t.strength || 0, t.agility || 0);
+  if (body >= 10 || (armor && best >= 7)) return "Very hard: run if you can";
+  if (armor || body >= 8 || best >= 5) return "Hard";
+  return best <= 3 ? "Easy" : "An even fight";
+}
+
+/** Someone from the bestiary who fits this Stop: its Blocker first, then its two quarrelling sides. */
+function suggestThreat() {
+  const stop = activeStop();
+  const FITS = [[/dog|animal|wolf|bear/i, "guardDog"], [/cult/i, "cultist"], [/drone growth/i, "droneGrowth"], [/robot|drone|machine/i, "robot"],
+    [/police|sheriff|officer|roadblock|detective|warrant/i, "lawEnforcement"], [/soldier|military|army|convergence|agent/i, "secretAgent"],
+    [/gang|biker|mob|scaveng|robber|riot|troublemaker|addict/i, "gangMember"], [/politic|landowner|strongman|leader/i, "localStrongman"], [/investor|business|owner/i, "businessLeader"]];
+  for (const text of stop ? [stop.blocker, stop.conflict?.a, stop.conflict?.b] : []) {
+    const hit = FITS.find(([re]) => re.test(String(text || "")));
+    // Never steer a newcomer into the one fight nobody wins.
+    if (hit && !/^Very/.test(toughness(bestiaryEntry(hit[1])))) return bestiaryEntry(hit[1]);
+  }
+  return bestiaryEntry("gangMember");
 }
 
 // -------------------------------------------------------------- tasks card

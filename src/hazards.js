@@ -6,7 +6,7 @@ import { ACCIDENTS, COMPONENT_DAMAGE, CHASE, CHASE_OBSTACLES, ACCIDENT_REROLL_MO
 import { GEAR, REPAIR } from "../data-tables.js";
 import { harm, maxHope, pushLegality } from "./derived.js";
 import { getCharacter, saveCharacter, listCharacters, logRoll, getJourney, saveJourney } from "./store.js";
-import { showToast, modal, explain, related } from "./ui.js";
+import { showToast, modal, explain, related, onlyIf } from "./ui.js";
 import { renderVitals } from "./sheet.js";
 import { forfeitNextTurn } from "./combat.js";
 import { afterHarm, soak, resolvePush } from "./roller.js";
@@ -42,6 +42,7 @@ function build(rerender) {
   const chars = listCharacters();
   const wrap = el("div", {}, el("h1", {}, "Hazards"));
   wrap.append(explain("The things that hurt you without swinging: blasts, fire, falls, disease, cold and hunger. Each rolls its own dice — Blast Power, Intensity, Virulence — where every 6 is a point of damage, and none of these rolls can be pushed."));
+  wrap.append(onlyIf("Only when somebody is hurt by a blast, fire, a fall, cold or hunger."));
 
   if (!chars.length) {
     // An empty screen that does not say what to do next is a dead end, and a dead end is
@@ -241,6 +242,7 @@ function buildVehicle(rerender) {
   const chars = listCharacters();
   const wrap = el("div", {}, el("h1", {}, "Driving"));
   wrap.append(explain("Stunts, accidents, ramming and chases. A stunt is an Agility roll with the vehicle's Maneuverability as gear dice, and failing one means rolling on the accident table. Chases ignore zones and Speed entirely — each round is one opposed Agility roll."));
+  wrap.append(onlyIf("Only when the driving is risky: a stunt or a chase."));
 
   if (!v) {
     wrap.append(el("div", { class: "empty card" },

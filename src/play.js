@@ -22,7 +22,15 @@ import { explain } from "./ui.js";
  */
 export function whatNow({ chars = [], journey = null, stop = null, stops = [], combat = null, sessionLog = [] } = {}) {
   const step = (id, phase, title, blurb, actions, aside = null) =>
-    ({ id, phase, title, blurb, actions, aside });
+    ({ id, phase, title, blurb, actions, aside, step: phase === "setup" ? setupStep(id) : null });
+  // Setting up is a short list with an end; nobody could see how much of it was left.
+  const setupStep = (id) => {
+    const many = chars.length > 1 || (id === "solo-party");
+    const list = [["no-traveler"], Settings.solo() && many ? ["solo-party"] : null,
+      ["no-destination", "no-vehicle"], many ? ["no-tension"] : null].filter(Boolean);
+    const at = list.findIndex((ids) => ids.includes(id));
+    return id === "no-traveler" || at < 0 ? null : `Getting ready: step ${at + 1} of ${list.length}`;
+  };
 
   // ---------------------------------------------------------------- setting up
   if (!chars.length) {
@@ -51,7 +59,7 @@ export function whatNow({ chars = [], journey = null, stop = null, stops = [], c
   }
   if (!journey?.destination) {
     return step("no-destination", "setup", "Where are you going?",
-      "The Journey is the campaign. One destination for the whole group, and a reason to be heading there.",
+      "This is the whole trip: one destination for the group, and a reason to be heading there.",
       [{ label: "Set up the Journey", href: "#/journey", primary: true }]);
   }
   if (!journey?.vehicle) {
@@ -70,9 +78,9 @@ export function whatNow({ chars = [], journey = null, stop = null, stops = [], c
   }
   if (journey.ended) {
     return step("journey-over", "done", "That Journey is finished",
-      "Keep it as a record. A new Journey starts clean — new Travelers, new road, same app.",
+      "Your story is kept. A new Journey starts clean — new Travelers, new road, same app.",
       [{ label: "Start another Journey", href: "#/settings/new-journey", primary: true },
-       { label: "Read the roll log", href: "#/log" }]);
+       Settings.solo() ? { label: "Read your story", href: "#/book" } : { label: "Read the roll log", href: "#/log" }]);
   }
 
   // The road has run out: as many Stops played as the Journey was planned for. Ending it
@@ -116,7 +124,7 @@ export function whatNow({ chars = [], journey = null, stop = null, stops = [], c
 
   if (stop.resolved) {
     return step("stop-resolved", "close", "The Blocker is dealt with",
-      "You can drive on. If the table is winding down, end the session here — the debrief is where Travelers improve, and it wants the memory fresh.",
+      "You can drive on. If you are winding down, end the session here: that is where a Traveler gets better at something.",
       [{ label: "End the session", href: "#/time/debrief", primary: true },
        { label: "Back on the road", href: Settings.solo() ? "#/solo" : "#/gm" }],
       "A Stop is worth one to three sessions. Leaving usually ends the session.");

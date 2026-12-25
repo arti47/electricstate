@@ -71,7 +71,7 @@ export function homeScreen() {
           el("span", { class: "faint" }, "Make your one Traveler; this app is your character sheet and dice.")))));
     // Three tiles ask the question and lead. Under them, quietly: the shortcut for someone who
     // knows, and the guide for someone who wants to read first.
-    wrap.append(el("a", { class: "btn btn-block", href: "#/create" }, "Just create a Traveler"),
+    wrap.append(el("a", { class: "btn btn-block", href: "#/create" }, "Decide later: just create a Traveler"),
       el("p", { style: "margin-top:12px;text-align:center" }, el("a", { class: "tap-link", href: "#/tutorial" }, "New to the game? Read the first-session guide")));
   } else {
     const list = el("ul", { class: "list" });
@@ -213,7 +213,15 @@ function glossaryGroup(entries, searching) {
         g.see
           ? el("a", {
               class: "faint", style: "display:block;margin-top:2px", href: "#/rules",
-              onclick: () => sessionStorage.setItem("ruleFocus", g.see)
+              // Already on this screen, so the link changes no address: open the rule here.
+              onclick: (e) => {
+                const rule = document.getElementById(`rule-${g.see}`);
+                if (!rule) { sessionStorage.setItem("ruleFocus", g.see); return; }
+                e.preventDefault();
+                rule.closest("details.rule-group")?.setAttribute("open", "");
+                if (rule.tagName === "DETAILS") rule.open = true;
+                rule.scrollIntoView({ block: "start", behavior: "smooth" });
+              }
             }, "The full rule →")
           : null)));
   }

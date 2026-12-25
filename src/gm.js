@@ -29,6 +29,7 @@ function build(rerender) {
   const wrap = el("div", {}, el("h1", {}, "GM"));
   wrap.append(explain("Everything behind the screen. The party panel watches each Traveler's Bliss against that same Traveler's Hope; the Stop builder rolls a setting, a Blocker, a conflict, locations and a three-step Countdown; and every rollable table in the book is under Roll a table."));
 
+  wrap.append(el("p", { class: "faint screen-for" }, "For the person running the game for friends. Playing on your own? Everything you need is in Play."));
   // A GM runs Threats through the tracker and calls for rolls constantly; both were
   // three taps away through another tab.
   wrap.append(el("div", { class: "chip-row" },
@@ -69,7 +70,7 @@ function partyCard() {
       el("div", { class: "card-row" },
         el("strong", {}, c.name || "Unnamed"),
         el("span", { class: "mono faint" },
-          `H ${c.state?.health ?? "?"}/${maxHealth(c)} · Hp ${c.state?.hope ?? "?"}/${maxHope(c)} · B ${bliss}`)),
+          `Health ${c.state?.health ?? "?"}/${maxHealth(c)} · Hope ${c.state?.hope ?? "?"}/${maxHope(c)} · Bliss ${bliss}`)),
       miniVitals(c),
       el("div", { class: "faint" }, [c.goal && `Goal: ${c.goal}`, c.threat && `Threat: ${c.threat}`].filter(Boolean).join(" · ") || "No Goal or Threat set"),
       lost && bliss > 0 ? el("div", { class: "faint", style: "color:var(--danger)" }, "Lost in the Electric State") : null,

@@ -10,7 +10,7 @@ import { getJournal, addJournal, updateJournal, removeJournal, sessionNo, getMem
          listCharacters, getRollLog, getJourney } from "./store.js";
 import { write as jwrite, chapters, bookMarkdown, questionFor, meaningWords, readings, chooseReading, candidates,
          syncChapters, syncMilestones, syncConsequences } from "./journal.js";
-import { director, playAct, turnLine, rollForTurn, settleChoices, choiceButton, meaningQuestion, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
+import { director, playAct, turnLine, rollForTurn, settleChoices, choiceButton, meaningQuestion, stopGoal, fuelNote, SCENE_FOR, atTheWheel, passTheWheel } from "./session.js";
 import { activeStop } from "./stops.js";
 import { Settings } from "./settings.js";
 import { maxHealth, maxHope, tracksBliss, isDronePilot } from "./derived.js";
@@ -84,7 +84,10 @@ export function buildJournal(rerender, state, beat, j) {
   const lastBeat = nowIdx >= 0 ? nowIdx : entries.map((e) => e.kind === "beat").lastIndexOf(true);
   const lastChoice = entries.slice(0, Math.max(0, lastBeat)).map((e) => e.kind === "choice").lastIndexOf(true);
   // A gauge that moved on the way into this beat is news too, though it was written before it.
-  const fresh = (e, i) => i > lastBeat ? e.kind !== "choice"
+  // The Countdown is on the card and the ring already, and a first of its kind was a message at
+  // the top: repeated here, the two pushed the buttons off the screen. Read back keeps both.
+  const told = (e) => e.kind === "milestone" || e.kind === "chapter-end" || (e.kind === "consequence" && /^The Countdown moves/.test(e.text));
+  const fresh = (e, i) => told(e) ? false : i > lastBeat ? e.kind !== "choice"
     : i !== nowIdx && i > lastChoice && e.kind === "consequence" && /Health|Hope|Bliss|Hull/.test(e.text);
   const newest = entries[entries.length - 1];
   const words = newest?.kind === "meaning-words" && helping === `${beat.id}|${state.at || 0}` ? newest : null;   // shown beside the button that asked
@@ -108,19 +111,25 @@ export function buildJournal(rerender, state, beat, j) {
   }
 
   // ------------------------------------------------------------- now
-  const { choices, rolledNow } = settleChoices(state, beat, lastRoll, j);
+  const { choices, rolledNow, said, you = beat.you } = settleChoices(state, beat, lastRoll, j);
   const showCard = state.card && beat.id === "scene";
   const asks = meaningQuestion(state);
+  const goal = said ? null : stopGoal(beat), dry = fuelNote(j, beat.id);
   const now = el("section", { class: "beat jnow" },
+    beat.step ? el("p", { class: "beat-step" }, beat.step) : null,
     el("div", { class: "beat-heading" }, beat.heading),
     showCard ? el("div", { class: "jnow-card" }, playingCard(state.card, { flip: false })) : null,
     el("p", { class: "beat-now" }, tidy(beat.now) || "—"),
     showCard ? el("p", { class: "beat-card-line" }, state.card.line) : null,
+    goal ? el("p", { class: "beat-goal" }, goal) : null,
+    dry ? el("p", { class: "beat-goal is-dry" }, dry, " ", el("a", { class: "tap-link", href: "#/journey" }, "Fill the tank")) : null,
     // Once the dice have landed the question is what they look like, asked on the roll itself.
-    asks && !rolledNow ? el("p", { class: "beat-ask" }, asks, el("small", {}, "Join it to somebody or something already in your story. Thinking it is enough; writing it down is optional.")) : null,
-    beat.you && !rolledNow ? el("p", { class: "beat-you" }, beat.you) : null,
+    asks && !rolledNow ? el("p", { class: "beat-ask" }, asks, el("small", {}, "Just think of an answer. Writing it down is optional.")) : null,
+    you && !rolledNow ? el("p", { class: "beat-you" }, you) : null,
     turnLine(choices) && !rolledNow ? el("p", { class: "beat-turn" }, turnLine(choices)) : null,
-    since.length ? el("ol", { class: "journal jnow-lines", "aria-label": "Since this began" }, ...since.map((e) => entryView(e, rerender, { askId }))) : null);
+    ...sinceView(since, rerender, askId, (j?.fightEndedAt || 0) > (state.at || 0)),
+    // What the dice decided, in words, right above the button it lights.
+    said ? el("p", { class: "beat-said", role: "status" }, said) : null);
   wrap.append(now);
 
   const grid = el("div", { class: "btn-grid dash-choices" });
@@ -131,7 +140,7 @@ export function buildJournal(rerender, state, beat, j) {
     // happens, and setup links ("Carry on with one", "Plan the road") are not the story.
     const mark = () => { if (!c.href || c.href === "#/combat") addJournal({ kind: "choice", text: c.label }); };
     grid.append(choiceButton(c, beat, c.href
-      ? () => { mark(); if (c.href === "#/dice") rollForTurn(); }
+      ? () => { mark(); if (c.href === "#/dice") rollForTurn(c.attr); }
       : async () => { if (c.act !== "talk" && c.act !== "raise") mark(); haptic(); await playAct(c.act); rerender(); }));
   }
   wrap.append(grid);
@@ -173,10 +182,36 @@ export function buildJournal(rerender, state, beat, j) {
       const fits = grid.getBoundingClientRect().bottom + y <= dash;
       window.scrollTo(0, fits ? 0 : Math.max(0, (back || now).getBoundingClientRect().top + y - head - 8));
     }
+    // Back from the dice, the roll pushes the buttons down: bring the lit one up over the dash.
+    if (rolledNow && !open && !stuck) {
+      const lit = grid.querySelector(".btn-primary")?.getBoundingClientRect().bottom || 0;
+      const over = lit + 8 - (wrap.querySelector(".slimdash")?.getBoundingClientRect().top || window.innerHeight);
+      if (over > 0) window.scrollBy(0, over);
+    }
     // …but whatever that press opened has to be in view.
     if (shown?.dataset.beat === key) (words && stuck ? wrap.querySelector(".jtools-result") : open ? wrap.querySelector(".composer") : null)?.scrollIntoView({ block: "nearest" });
   });
   return wrap;
+}
+
+/**
+ * What has happened since this beat began. A fight writes a line per roll and per wound: twenty
+ * of them put the next button four screens down. More than a few, and they are one line with
+ * the rest folded behind it; your own words always stay in view.
+ */
+function sinceView(since, rerender, askId, fought) {
+  if (!since.length) return [];
+  const own = (e) => ["mine", "answer", "oracle", "meaning-words", "reading"].includes(e.kind) || Boolean(e.meaning);
+  const auto = since.filter((e) => !own(e));
+  const list = (entries, label) => el("ol", { class: "journal jnow-lines", "aria-label": label }, ...entries.map((e) => entryView(e, rerender, { askId })));
+  if (auto.length <= 4) return [list(since, "Since this began")];
+  const rolls = auto.filter((e) => e.kind === "roll").length;
+  const fold = el("details", { class: "readback is-since" },
+    el("summary", {}, icon("dice", { size: 16 }), el("span", {}, fought ? "The fight is over." : "A lot has happened."),
+      el("span", { class: "faint" }, ` ${rolls} roll${rolls === 1 ? "" : "s"} — see all`)), list(auto, "Every roll and wound"));
+  // The newest roll still asks what it looked like, unless a whole fight has come after it.
+  const kept = since.filter((e) => own(e) || (!fought && e.id === askId));
+  return [fold, kept.length ? list(kept, "Since this began") : null];
 }
 
 // ---------------------------------------------------------------- an entry
@@ -357,9 +392,10 @@ function slimDash(cast, moved, beat) {
   }
   // The Countdown, where it can be seen ticking.
   const stop = activeStop();
-  if (stop?.countdown?.length) {
-    cluster.append(el("a", { class: "instrument is-countdown" + (moved.countdown ? " is-moved" : ""), href: "#/solo", "aria-label": `Countdown ${stop.countdownProgress || 0} of ${stop.countdown.length}` },
-      el("span", { class: "instrument-face" }, ringDial(stop.countdownProgress || 0, stop.countdown.length, { tone: "danger", size: 40 }))));
+  if (stop?.countdown?.length && !stop.resolved) {
+    cluster.append(el("a", { class: "instrument is-countdown" + (moved.countdown ? " is-moved" : ""), href: "#/solo", "aria-label": `Trouble (the Countdown): ${stop.countdownProgress || 0} of ${stop.countdown.length}` },
+      el("span", { class: "instrument-face" }, ringDial(stop.countdownProgress || 0, stop.countdown.length, { tone: "danger", size: 40 })),
+      el("span", { class: "instrument-word" }, "Trouble")));
   }
   dash.append(cluster);
 

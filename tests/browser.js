@@ -176,8 +176,8 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
   const words = await page.textContent("#screen");
   check(/ · /.test(words), "descriptor roll produced no words");
   await page.fill("#screen input >> nth=0", "Test Traveler");
-  await page.locator('#screen button:has-text("D6")').nth(0).click();  // dream
-  await page.locator('#screen button:has-text("D6")').nth(1).click();  // flaw
+  await page.locator('#screen button:has-text("Roll a dream")').click();
+  await page.locator('#screen button:has-text("Roll a flaw")').click();
   await page.click('#screen button:has-text("Next")');
   await page.click('#screen button:has-text("Next")');
   // journey step: roll Goal and Threat seeds
@@ -186,7 +186,7 @@ for (const viewport of [{ width: 360, height: 740 }, { width: 390, height: 844 }
   await page.waitForTimeout(60);
   const seeded = await page.evaluate(() => document.querySelectorAll("#screen .field .faint").length);
   check(seeded >= 2, "goal and threat seed words did not render");
-  await page.click('#screen button[aria-label="Roll a Kicker"]');
+  await page.click('#screen button[aria-label="Roll a reason"]');
   await page.waitForTimeout(60);
   const kicker = await page.inputValue('#screen input >> nth=2');
   check(kicker.split(" ").length >= 4, `kicker roll produced "${kicker}"`);

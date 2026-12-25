@@ -9,7 +9,7 @@ import { LOCATIONS, NPC_QUIRKS } from "../data-gm.js";
 import { FIRST_NAMES, SURNAMES } from "../data-names.js";
 import { getJourney, saveJourney, listCharacters, saveCharacter } from "./store.js";
 import { makeStop, saveStop, activeStop, advanceCountdown, attachThreat, resolveStop, stopCard as sharedStopCard } from "./stops.js";
-import { showToast, modal, explain, actionBar, dismissModal } from "./ui.js";
+import { showToast, modal, confirmModal, explain, actionBar, dismissModal } from "./ui.js";
 import { currentStep } from "./play.js";
 import { subj, poss, Poss, rollGender, splitPairedName, genderLabel } from "./pronouns.js";
 import { playingCard, deckStack } from "./graphics.js";
@@ -229,6 +229,34 @@ function personalThreatSummary() {
   return box;
 }
 
+/** A personal Threat for one Traveler, off the book's D6. */
+async function rollPersonalThreat(rerender) {
+  const cast = listCharacters();
+  const target = cast.length > 1 ? await pickTraveler("Whose personal Threat?", cast) : cast[0] || null;
+  if (cast.length > 1 && !target) return;
+  const t = SOLO_PERSONAL_THREATS[d6() - 1];
+  setPersonalThreat(target?.id || "party", t);
+  logEvent("Personal Threat", target ? `${target.name}: ${t}` : t);
+  rerender();
+  const chose = await modal({
+    title: `Personal Threat${target ? ` — ${target.name || "Unnamed"}` : ""}`,
+    body: el("div", {}, el("p", {}, t),
+      el("p", { class: "faint" }, "Three steps from here: you hear about it, it makes contact, it attacks."),
+      target
+        ? el("p", { class: "faint" }, `This is the clock — how close it has got. The Threat on ${poss(target)} sheet is the description of it, and starts out whatever you wrote at creation.`)
+        : null),
+    actions: [
+      target ? { label: `Write it onto ${poss(target)} sheet`, value: "sheet", class: "btn-primary" } : null,
+      { label: "Good", value: true }
+    ].filter(Boolean)
+  });
+  if (chose === "sheet" && target) {
+    saveCharacter({ ...target, threat: t });
+    showToast(`${target.name || "The"} Threat updated.`);
+    rerender();
+  }
+}
+
 /** The phase-5 button says whose Threat is next, because it is no longer the party's. */
 function nextThreatLabel() {
   const armed = armedThreats();
@@ -269,8 +297,8 @@ function build(rerender) {
   wrap.append(el("div", { class: "card toolbox-intro" },
     el("p", { class: "faint" }, steering
       ? `Play has the next step: ${setup.title}.`
-      : "Draw for an answer; Tilt for whether it helps or hurts."),
-    el("a", { class: "btn" + (steering ? " btn-primary" : ""), href: "#/session" }, "Continue in Play")));
+      : "Play does all of this for you. Come here only to do one step by hand."),
+    el("a", { class: "btn btn-primary", href: "#/session" }, "Continue in Play")));
 
   // The deck on the table: how much is left, and the last card turned over with what it
   // said. Running the deck down is the pacing, so it leads the screen.
@@ -331,32 +359,7 @@ function build(rerender) {
         logEvent("Destination", d); rerender();
         await modal({ title: "Destination", body: el("p", {}, d), actions: [{ label: "Good", value: true, class: "btn-primary" }] });
       }),
-      act("Personal Threat", async () => {
-        const cast = listCharacters();
-        const target = cast.length > 1 ? await pickTraveler("Whose personal Threat?", cast) : cast[0] || null;
-        if (cast.length > 1 && !target) return;
-        const t = SOLO_PERSONAL_THREATS[d6() - 1];
-        setPersonalThreat(target?.id || "party", t);
-        logEvent("Personal Threat", target ? `${target.name}: ${t}` : t);
-        rerender();
-        const chose = await modal({
-          title: `Personal Threat${target ? ` — ${target.name || "Unnamed"}` : ""}`,
-          body: el("div", {}, el("p", {}, t),
-            el("p", { class: "faint" }, "Three steps from here: you hear about it, it makes contact, it attacks."),
-            target
-              ? el("p", { class: "faint" }, `This is the clock — how close it has got. The Threat on ${poss(target)} sheet is the description of it, and starts out whatever you wrote at creation.`)
-              : null),
-          actions: [
-            target ? { label: `Write it onto ${poss(target)} sheet`, value: "sheet", class: "btn-primary" } : null,
-            { label: "Good", value: true }
-          ].filter(Boolean)
-        });
-        if (chose === "sheet" && target) {
-          saveCharacter({ ...target, threat: t });
-          showToast(`${target.name || "The"} Threat updated.`);
-          rerender();
-        }
-      }),
+      act("Personal Threat", () => rollPersonalThreat(rerender)),
       act("Goal and Threat for your archetype", async () => {
         const chars = listCharacters();
         const body = el("div", {});
@@ -504,7 +507,8 @@ function build(rerender) {
       act(nextThreatLabel(), async () => {
         const armed = armedThreats();
         if (!armed.length) {
-          showToast("No personal Threat is running. Roll one in Before you set out.");
+          // It used to name a heading to go and find; now it does it from here.
+          if (await confirmModal("Nobody has a personal Threat yet", "Roll one now for a Traveler? It then closes in over three steps.", "Roll one")) await rollPersonalThreat(rerender);
           return;
         }
         // More than one armed and the app must not choose for you — it is someone's turn
@@ -595,7 +599,7 @@ function build(rerender) {
     lead: el("span", { class: "pool" }, String(s.deck.length), " ", el("small", {}, "cards left")),
     children: [
       // Until there is a Journey to play on, the setup card above holds the lit button.
-      el("button", { class: "btn" + (steering ? "" : " btn-primary"), onclick: () => draw(rerender) }, "Draw a card"),
+      el("button", { class: "btn", onclick: () => draw(rerender) }, "Draw a card"),
       el("button", { class: "btn", onclick: () => tilt(rerender) }, "Tilt")
     ]
   }));
@@ -656,7 +660,7 @@ export async function drawForStory({ autoShuffle = false } = {}) {
     extra = step ? `Step ${step.index} of ${step.of}: ${step.event}`
       // Nobody ever set one: saying it "caught up with you" would invent a Threat.
       : !Object.keys(personalThreats()).length
-        ? "Nobody has a personal Threat running, so nothing comes for anyone yet. Set one under Before you set out."
+        ? "Nobody has a personal Threat running, so nothing comes this time."
         : "It has already caught up with you — that Threat has played out.";
   }
 

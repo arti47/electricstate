@@ -148,10 +148,10 @@ await t("S6", "the first screen says what a GM and a Traveler are", { seed: "col
 
 // ---------------------------------------------------------------- S7
 await t("S7", "the header's back button is named for where it goes", { seed: "cold" }, async ({ page, tap }) => {
-  await tap(/^Just create a Traveler$/);
+  await tap(/just create a Traveler$/);
   await tap(/^Back to the start$/);
   expect(await page.evaluate(() => location.hash) === "#/home", "Back to the start did not go to the start");
-  await tap(/^Just create a Traveler$/);
+  await tap(/just create a Traveler$/);
   await tap(/ready-made/); await tap(/^Play /);
   await page.evaluate(() => { location.hash = "#/settings"; }); await page.waitForTimeout(600);
   await tap(/^Back to Play$/);
@@ -745,6 +745,132 @@ await t("S56", "a Stop's need is the Travelers' own (transcript :9394), in Play 
   await go("#/gm");
   const card = await visibleText("#screen");
   expect(/what the travelers need here:/i.test(card) && !/stop also needs/i.test(card), "the Stop card still says the place has the need");
+});
+
+// ---------------------------------------------------------------- S57–S71 (two beginners, 2026-12-24)
+/** Every die shows this face: the app draws one 32-bit word per die and takes the remainder. */
+const face = (page, n) => page.evaluate((f) => { crypto.getRandomValues = (a) => a.fill(f - 1); }, n);
+const down = (state, extra = {}) => { const s = onBeat({ beat: "wrap" }); Object.assign(s.campaigns.c1.characters.a1.state, state); Object.assign(s.campaigns.c1.journey, extra); return s; };
+/** Whole, inside the screen, and not under anything: a person could press it. */
+const pressable = (page, name) => page.getByRole("button", { name }).or(page.getByRole("link", { name })).filter({ visible: true }).first().evaluate((e) => {
+  const r = e.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+  return r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1 && (e === at || e.contains(at));
+});
+for (const [n, want, unwanted, word] of [[6, /we solved it/i, /talk it down|leave it/i, /It worked/], [3, /leave it/i, /talk it down|solved/i, /did not work/]]) {
+  await t("S57", `the talk at the crisis ${n === 6 ? "works" : "fails"}: the card says so, and lights what follows`, { route: "session", settings: SOLO, seed: onBeat({ beat: "crisis" }) }, async ({ page, tap, lit, visibleText }) => {
+    await tap(/^Talk it down/);
+    expect(await page.locator("#tray [data-bot=attr-pick][aria-pressed=true], #tray [data-bot=attr-pick].is-picked").first().innerText().then((x) => /empathy/i.test(x)), "the talk opened the dice on something other than Empathy");
+    await face(page, n); await tap(/^Roll$/);
+    await page.locator("#tray").getByRole("button", { name: /^Done$/ }).first().click(); await page.waitForTimeout(400);
+    const l = await lit("#screen");
+    expect(l.length === 1 && want.test(l[0]) && !unwanted.test(l[0]), `lit after the talk: [${l}]`);
+    const [low, dash] = await page.evaluate(() => [document.querySelector(".dash-choices .btn-primary").getBoundingClientRect().bottom, document.querySelector(".slimdash").getBoundingClientRect().top]);
+    expect(low <= dash, `the lit button ends ${Math.round(low - dash)}px under the dash`);
+    expect(word.test(await visibleText("#screen")), "the card does not say how the talk went");
+  });
+}
+for (const w of [320, 390]) await t("S58", `creation says what is missing without pushing Next off a ${w}px screen`, { seed: "fresh", route: "create", w, settings: SOLO }, async ({ page }) => {
+  const seen = await page.evaluate(() => {
+    const n = [...document.querySelectorAll(".actionbar .btn-primary")].pop().getBoundingClientRect(), note = document.querySelector(".actionbar-note")?.innerText || "";
+    return { ok: n.right <= innerWidth && n.bottom <= innerHeight && n.width > 40, note };
+  });
+  expect(seen.ok, "Next is off the screen"); expect(seen.note.length > 5, "nothing says what is missing");
+});
+await t("S58", "creation names everything still needed at step 4, not only the name", { seed: "fresh", route: "create", settings: SOLO }, async ({ page, tap, visibleText }) => {
+  await tap(/^Deal me one$/); await tap(/^Next$/); await tap(/^Roll four dice$/);
+  for (const a of ["Strength", "Agility", "Wits", "Empathy"]) {
+    const s = page.getByLabel(a, { exact: true });
+    await s.selectOption({ index: await s.evaluate((e) => [...e.options].findIndex((o) => o.value && !o.disabled)) });
+  }
+  await tap(/^Next$/);
+  for (let i = 1; await page.locator(".actionbar .btn-primary[disabled]").count() && i < 4; i++) { await page.getByLabel("All talents").selectOption({ index: i }); await page.waitForTimeout(150); }
+  await tap(/^Next$/);
+  const note = await visibleText(".actionbar-note");
+  expect(/name/.test(note) && /Dream/.test(note) && /Flaw/.test(note), `the bar says only: ${note}`);
+});
+await t("S72", "nobody at 0 Health is asked to roll, and the card says who to see to", { route: "session", settings: SOLO, seed: (() => { const s = onBeat({ beat: "road", now: "Ahead of you: a bridge.", turn: 0 }); Object.values(s.campaigns.c1.characters)[0].state.health = 0; return s; })() }, async ({ visibleText, lit }) => {
+  const text = await visibleText("#screen");
+  expect(/is dying\. See to (him|her) first/i.test(text) && !/Neither is wrong/.test(text), "the card talks about the road while somebody is dying");
+  expect(/^see to/i.test((await lit("#screen"))[0] || ""), "seeing to the downed is not lit");
+});
+for (const w of [320, 390]) await t("S59", `Time at ${w}px: three lengths on screen, then a whole Back to Play`, { route: "time", w, settings: SOLO }, async ({ page, tap }) => {
+  for (const b of [/^Stretch/, /^Shift/, /^Day/]) expect(await pressable(page, b), `${b} is cut off`);
+  await tap(/^Shift/); if (await page.locator(".modal-backdrop").count()) await page.keyboard.press("Escape");
+  await page.waitForTimeout(500);
+  expect(await pressable(page.locator(".actionbar"), /^Back to Play$/), "Back to Play is cut off or covered");
+});
+await t("S60", "a dead Traveler's sheet says so and leads on, with nothing about dying", { route: "sheet/a1", settings: SOLO, seed: down({ health: 0, dead: true }) }, async ({ lit, visibleText, named }) => {
+  const text = await visibleText("#screen"), l = await lit("#screen");
+  expect(/has died/.test(text) && !/is dying|Roll for death/i.test(text), "the sheet still talks about dying");
+  expect(l.length === 1 && /back to play/i.test(l[0]) && await named("link", /^Make a new Traveler$/) + await named("button", /^Make a new Traveler$/), `lit on a dead sheet: [${l}]`);
+});
+await t("S61", "a dying Traveler: what to do comes first, and + on Health is not a way round it", { route: "sheet/a1", settings: SOLO, seed: down({ health: 0 }) }, async ({ page, tap, visibleText }) => {
+  expect(await pressable(page, /^Roll for death$/), "Roll for death is not on the first screen");
+await tap(/^Raise Health$/);
+  await page.waitForTimeout(300);
+  expect(/Skip the death rolls\?/i.test(await visibleText(".modal-backdrop")), "one tap on + undid the dying: " + (await visibleText(".modal-backdrop")));
+});
+await t("S62", "the Journey ends with an ending, and then the story to read", { route: "time/epilogue", settings: SOLO, seed: onBeat({ beat: "wrap" }) }, async ({ page, tap, visibleText }) => {
+  await tap(/^Finish the Journey$/);
+  expect(/The End/i.test(await visibleText(".modal-backdrop")), "no ending");
+  await tap(/^Read your story$/);
+  expect(await page.evaluate(() => location.hash) === "#/book", "the story did not open");
+});
+await t("S63", "an empty tank says so on the road and leads to filling it, with gas found in the story too", { route: "session", settings: SOLO, seed: onBeat({ beat: "road", now: "Ahead of you: a bridge." }, { j: { fuel: 0 } }) }, async ({ page, tap, visibleText }) => {
+  expect(/tank is empty/i.test(await visibleText("#screen")), "nothing says the tank is empty");
+  await tap(/^Fill the tank$/); await tap(/^Fill up$/);
+  await page.getByLabel("Who pays").selectOption({ label: "Nobody — we found it in the story" });
+  await tap(/^Fill up$/);
+  expect(await page.evaluate(() => window.__game.read().journey.fuel) > 0, "the tank is still empty");
+});
+await t("S64", "a passing message never lands on the buttons", { route: "sheet/a1", settings: SOLO }, async ({ page, tap }) => {
+  await page.evaluate(async () => (await import("./src/ui.js")).showToast("Something happened that takes a line or two to say."));
+  await page.waitForTimeout(250);
+  const [top, bottom] = await page.locator(".toast").last().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.top, r.bottom]; });
+  expect(top >= 40 && bottom < 300, `the message covers ${Math.round(top)}–${Math.round(bottom)}`);
+});
+await t("S65", "sleep is a choice on the road: it passes one Shift and comes back to the road", { route: "session", settings: SOLO, seed: onBeat({ beat: "road", now: "Ahead of you: a bridge." }) }, async ({ page, tap, lit, visibleText }) => {
+  const shift = () => page.evaluate(() => window.__game.read().journey.shift);
+  const was = await shift();
+  await tap(/^Rest and sleep/);
+  expect(await shift() !== was, "no time passed");
+  expect((await lit("#screen")).length === 1 && /drive|road/i.test(await visibleText(".dash-choices")), "no way back to the road");
+});
+await t("S66", "the damage window says who, and what it will do before you press", { route: "sheet/a1", settings: SOLO }, async ({ page, tap, visibleText }) => {
+  await tap(/^Take damage$/);
+  await page.locator(".modal-backdrop input[type=number]").first().fill("1");
+  const text = await visibleText(".modal-backdrop");
+  expect(/takes damage/i.test(text) && /Health \d+ → \d+/.test(text), `the window says: ${text.slice(0, 160)}`);
+});
+await t("S67", "a lit six can be read in daylight", { route: "sheet/a1", settings: { ...SOLO, theme: "light" }, scheme: "light" }, async ({ page, tap }) => {
+  await tap(/^Roll Strength/); await face(page, 6); await tap(/^Roll$/);
+  const c = await page.locator("#tray .die.is-six").first().evaluate((e) => getComputedStyle(e).color.match(/\d+/g).map(Number));
+  expect(c[0] + c[1] + c[2] < 200, `the pips are ${c} on bone`);
+});
+await t("S68", "a fight with nobody in it suggests who, in one press", { route: "session", settings: SOLO, seed: onBeat({ beat: "crisis" }) }, async ({ page, tap, lit }) => {
+  await tap(/^It comes to a fight/);
+  await tap(/^Start combat$/).catch(() => {}); await tap(/^The Travelers$/);
+  const l = await lit("#screen");
+  expect(l.length === 1 && /^fight this one: ./i.test(l[0]), `lit with nobody to fight: [${l}]`);
+  await tap(/^Fight this one/);
+  expect(/attack/i.test((await lit("#screen")).join()), "the fight did not begin");
+});
+await t("S69", "Roll the rest picks a vehicle everybody fits in", { route: "journey", settings: SOLO, seed: "stress" }, async ({ page, tap }) => {
+  const r = await page.evaluate(() => { const g = window.__game.read(); return Object.values(g.characters).filter((c) => !c.state?.dead).length; });
+  for (let i = 0; i < 6; i++) {
+    await page.evaluate(() => { const k = "electricState.v1", d = JSON.parse(localStorage.getItem(k)); d.campaigns[d.activeCampaignId].journey.vehicle = null; localStorage.setItem(k, JSON.stringify(d)); });
+    await page.reload(); await page.waitForTimeout(500);
+    await tap(/^Roll the rest$/);
+    const v = await page.evaluate(() => window.__game.read().journey.vehicle);
+    expect(v && v.passengers + 1 >= r, `${v?.name} for ${r} Travelers`);
+  }
+});
+for (const route of ["neuro", "hazards", "driving"]) await t("S70", `${route} says when it is needed, with the way back`, { route, settings: SOLO }, async ({ page, visibleText }) => {
+  expect(/Only when/.test(await visibleText("#screen")), "nothing says when this screen is needed");
+  expect(await pressable(page, /^Back to Play$/), "no way back on the first screen");
+});
+await t("S71", "setting out counts its steps", { route: "session", settings: SOLO, seed: onBeat({}, { j: { destination: "", vehicle: null, director: null } }) }, async ({ visibleText }) => {
+  expect(/step \d of 4/i.test(await visibleText("#screen")), "nothing says how far along setting out is");
 });
 
 // ---------------------------------------------------------------- report

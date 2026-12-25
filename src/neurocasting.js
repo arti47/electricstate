@@ -5,7 +5,7 @@ import { INFO_DIFFICULTY, HACK_DIFFICULTY, NEUROCASTERS, BLISS, WIRED_BONUS, DRO
 import { maxHope, maxHealth, tracksBliss, pushLegality } from "./derived.js";
 import { getCharacter, saveCharacter, listCharacters, logRoll } from "./store.js";
 import { talent as findTalent } from "./rules.js";
-import { showToast, modal, explain, actionBar, related } from "./ui.js";
+import { showToast, modal, explain, actionBar, related, onlyIf } from "./ui.js";
 import { renderVitals } from "./sheet.js";
 import { resolvePush } from "./roller.js";
 import { PUSH } from "../data.js";
@@ -77,6 +77,7 @@ function build(rerender) {
   const chars = listCharacters();
   const wrap = el("div", {}, el("h1", {}, "Neuroscape"));
   wrap.append(explain("Jacking in. A task's Difficulty is how many successful rolls it needs, one per Stretch, with gear dice from whichever neurocaster rating suits the job. Every failed roll adds a point of Bliss before you even consider pushing — which is how the network takes people. With the helmet on, real-world actions needing mobility or vision lose dice and you act in one realm per round; take it off on the sheet. A terminal plugged in adds dice to everything."));
+  wrap.append(onlyIf("Only when somebody plugs into the network."));
   if (!chars.length) {
     wrap.append(el("div", { class: "empty card" },
       el("p", {}, "Nobody to jack in. Make a Traveler, fit a neurocaster, and come back."),
